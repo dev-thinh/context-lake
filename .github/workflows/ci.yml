@@ -1,0 +1,43 @@
+name: Phase 1
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.1-pg17
+        env:
+          POSTGRES_DB: lake_test
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-fixture
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lake_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install 'jsonschema>=4.18,<5'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm regression
+      - run: pnpm db:init && pnpm db:init
+        env:
+          DATABASE_MIGRATION_URL: postgres://postgres:${{ github.run_id }}-${{ github.run_attempt }}-fixture@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lake_test
+      - run: pnpm exec vitest run tests/p0 tests/p1
+        env:
+          TEST_DATABASE_URL: postgres://postgres:${{ github.run_id }}-${{ github.run_attempt }}-fixture@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lake_test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p1-${{ github.sha }}
+          path: artifacts/p1/
+          if-no-files-found: error

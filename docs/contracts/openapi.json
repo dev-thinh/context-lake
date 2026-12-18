@@ -1,0 +1,2743 @@
+{
+  "openapi": "3.1.1",
+  "info": {"title":"Context Lake","version":"1.0.0","description":"Hợp đồng thiết kế. Chưa có endpoint production."},
+  "servers": [{"url":"/v1"}],
+  "security": [{"bearerAuth":[]},{"webSession":[]}],
+  "paths": {
+    "/session": {
+      "get": {
+        "operationId": "getSession",
+        "tags": ["session"],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Session"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/workspaces": {
+      "get": {
+        "operationId": "listWorkspaces",
+        "tags": ["workspaces"],
+        "parameters": [
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/Workspace"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "post": {
+        "operationId": "createWorkspace",
+        "tags": ["workspaces"],
+        "parameters": [
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "201": {
+            "description": "Đã tạo",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Workspace"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"type":"object","additionalProperties":false,"properties":{"name":{"type":"string","minLength":1,"maxLength":160}},"required":["name"]}
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{id}/members": {
+      "get": {
+        "operationId": "listMembers",
+        "tags": ["workspaces"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/Membership"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "post": {
+        "operationId": "addMember",
+        "tags": ["workspaces"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "201": {
+            "description": "Đã tạo",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Membership"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/MembershipInput"}}}}
+      }
+    },
+    "/workspaces/{id}/members/{memberId}": {
+      "delete": {
+        "operationId": "removeMember",
+        "tags": ["workspaces"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"memberId","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {"204":{"description":"Đã xóa"},"default":{"$ref":"#/components/responses/Failure"}}
+      },
+      "patch": {
+        "operationId": "updateMember",
+        "tags": ["workspaces"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"memberId","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Membership"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {"role":{"type":"string","enum":["member","manager"]},"expires_at":{"type":"string","format":"date-time"}},
+                "required": ["role"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/grants": {
+      "get": {
+        "operationId": "listGrants",
+        "tags": ["grants"],
+        "parameters": [
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"scope_id","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/Grant"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "post": {
+        "operationId": "createGrant",
+        "tags": ["grants"],
+        "parameters": [
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "201": {
+            "description": "Đã tạo",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Grant"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/GrantInput"}}}}
+      }
+    },
+    "/grants/{id}": {
+      "delete": {
+        "operationId": "revokeGrant",
+        "tags": ["grants"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {"204":{"description":"Đã xóa"},"default":{"$ref":"#/components/responses/Failure"}}
+      }
+    },
+    "/audit": {
+      "get": {
+        "operationId": "listAudit",
+        "tags": ["audit"],
+        "parameters": [
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"request_id","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/AuditItem"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/connections": {
+      "get": {
+        "operationId": "listConnections",
+        "tags": ["connections"],
+        "parameters": [
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/Connection"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "post": {
+        "operationId": "createConnection",
+        "tags": ["connections"],
+        "parameters": [
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "201": {
+            "description": "Đã tạo",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Connection"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ConnectionInput"}}}}
+      }
+    },
+    "/connections/{id}": {
+      "get": {
+        "operationId": "getConnection",
+        "tags": ["connections"],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Connection"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "patch": {
+        "operationId": "rotateSecret",
+        "tags": ["connections"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Connection"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Rotate"}}}}
+      },
+      "delete": {
+        "operationId": "revokeConnection",
+        "tags": ["connections"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {"204":{"description":"Đã xóa"},"default":{"$ref":"#/components/responses/Failure"}}
+      }
+    },
+    "/connections/{id}/test": {
+      "post": {
+        "operationId": "testConnection",
+        "tags": ["connections"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Connection"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"type":"object","additionalProperties":false,"properties":{}}}}}
+      }
+    },
+    "/connections/{id}/discover": {
+      "post": {
+        "operationId": "discover",
+        "tags": ["connections"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "202": {
+            "description": "Đã tiếp nhận",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/DiscoveryAccepted"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"type":"object","additionalProperties":false,"properties":{}}}}}
+      }
+    },
+    "/discoveries/{id}": {
+      "get": {
+        "operationId": "getDiscovery",
+        "tags": ["discoveries"],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Discovery"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/connections/{id}/events": {
+      "post": {
+        "operationId": "receiveEvent",
+        "tags": ["connections"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-Event-Key-Id","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-Event-Timestamp","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "security": [{"eventSignature":[]}],
+        "responses": {
+          "202": {
+            "description": "Đã tiếp nhận",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"type":"object","additionalProperties":false,"properties":{"accepted":{"const":true}},"required":["accepted"]}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Event"}}}}
+      }
+    },
+    "/sources": {
+      "get": {
+        "operationId": "listSources",
+        "tags": ["sources"],
+        "parameters": [
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"workspace_id","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/Source"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "post": {
+        "operationId": "createSource",
+        "tags": ["sources"],
+        "parameters": [
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Được phép dùng lại nguồn hiện có, không tạo baseline mới.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"source_id":{"type":"string","minLength":1,"maxLength":160},"reused":{"const":true}},
+                  "required": ["source_id","reused"]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Đã tiếp nhận",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/SourceAccepted"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CreateSource"}}}}
+      }
+    },
+    "/sources/{id}/status": {
+      "get": {
+        "operationId": "getSourceStatus",
+        "tags": ["sources"],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Source"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/sources/{id}": {
+      "patch": {
+        "operationId": "updateSource",
+        "tags": ["sources"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "202": {
+            "description": "Đã tiếp nhận",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Accepted"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SourceUpdate"}}}}
+      },
+      "delete": {
+        "operationId": "deleteSource",
+        "tags": ["sources"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "202": {
+            "description": "Đã tiếp nhận",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Accepted"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/sources/{id}/sync": {
+      "post": {
+        "operationId": "syncSource",
+        "tags": ["sources"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "202": {
+            "description": "Đã tiếp nhận",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Accepted"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Sync"}}}}
+      }
+    },
+    "/sources/{id}/refresh": {
+      "post": {
+        "operationId": "refreshSource",
+        "tags": ["sources"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "202": {
+            "description": "Đã tiếp nhận",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Accepted"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Refresh"}}}}
+      }
+    },
+    "/sources/{id}/runs": {
+      "get": {
+        "operationId": "listRuns",
+        "tags": ["sources"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/Run"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/operations/{id}": {
+      "get": {
+        "operationId": "getOperation",
+        "tags": ["operations"],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Operation"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/operations": {
+      "get": {
+        "operationId": "listOperations",
+        "tags": ["operations"],
+        "parameters": [
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"source_id","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"state","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/Operation"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/documents": {
+      "get": {
+        "operationId": "listDocuments",
+        "tags": ["documents"],
+        "parameters": [
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"workspace_id","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/Document"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "post": {
+        "operationId": "uploadDocument",
+        "tags": ["documents"],
+        "parameters": [
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "202": {
+            "description": "Đã tiếp nhận",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/UploadAccepted"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"multipart/form-data":{"schema":{"$ref":"#/components/schemas/FileUpload"}}}}
+      }
+    },
+    "/documents/{id}": {
+      "get": {
+        "operationId": "getDocument",
+        "tags": ["documents"],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Document"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "put": {
+        "operationId": "replaceDocument",
+        "tags": ["documents"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "202": {
+            "description": "Đã tiếp nhận",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/UploadAccepted"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"multipart/form-data":{"schema":{"$ref":"#/components/schemas/FileUpload"}}}}
+      },
+      "delete": {
+        "operationId": "deleteDocument",
+        "tags": ["documents"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "202": {
+            "description": "Đã tiếp nhận",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Accepted"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/documents/{id}/submissions": {
+      "post": {
+        "operationId": "submitDocument",
+        "tags": ["documents"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "201": {
+            "description": "Đã tạo",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/SubmissionStatus"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Submission"}}}}
+      }
+    },
+    "/submissions": {
+      "get": {
+        "operationId": "listSubmissions",
+        "tags": ["submissions"],
+        "parameters": [
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"workspace_id","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/SubmissionStatus"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/submissions/{id}": {
+      "get": {
+        "operationId": "getSubmission",
+        "tags": ["submissions"],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/SubmissionStatus"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/submissions/{id}/decision": {
+      "post": {
+        "operationId": "decideSubmission",
+        "tags": ["submissions"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "202": {
+            "description": "Đã tiếp nhận",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Accepted"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Decision"}}}}
+      }
+    },
+    "/contexts/resolve": {
+      "post": {
+        "operationId": "resolveContext",
+        "tags": ["contexts"],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Snapshot"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Resolve"}}}}
+      }
+    },
+    "/overview": {
+      "post": {
+        "operationId": "lakeOverview",
+        "tags": ["overview"],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/OverviewResult"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Overview"}}}}
+      }
+    },
+    "/search": {
+      "post": {
+        "operationId": "lakeSearch",
+        "tags": ["search"],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Results"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Search"}}}}
+      }
+    },
+    "/inspect": {
+      "post": {
+        "operationId": "lakeInspect",
+        "tags": ["inspect"],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/GraphResult"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Inspect"}}}}
+      }
+    },
+    "/graph/expand": {
+      "post": {
+        "operationId": "graphExpand",
+        "tags": ["graph"],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/GraphResult"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Expand"}}}}
+      }
+    },
+    "/graph/path": {
+      "post": {
+        "operationId": "graphPath",
+        "tags": ["graph"],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/GraphResult"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Path"}}}}
+      }
+    },
+    "/impact": {
+      "post": {
+        "operationId": "lakeImpact",
+        "tags": ["impact"],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/GraphResult"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Impact"}}}}
+      }
+    },
+    "/views": {
+      "get": {
+        "operationId": "listViews",
+        "tags": ["views"],
+        "parameters": [
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"workspace_id","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/View"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "post": {
+        "operationId": "createView",
+        "tags": ["views"],
+        "parameters": [
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "201": {
+            "description": "Đã tạo",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/View"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ViewInput"}}}}
+      }
+    },
+    "/views/{id}": {
+      "get": {
+        "operationId": "getView",
+        "tags": ["views"],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/View"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "patch": {
+        "operationId": "updateView",
+        "tags": ["views"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/View"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ViewInput"}}}}
+      },
+      "delete": {
+        "operationId": "deleteView",
+        "tags": ["views"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {"204":{"description":"Đã xóa"},"default":{"$ref":"#/components/responses/Failure"}}
+      }
+    },
+    "/annotations": {
+      "get": {
+        "operationId": "listAnnotations",
+        "tags": ["annotations"],
+        "parameters": [
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"workspace_id","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/Annotation"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "post": {
+        "operationId": "createAnnotation",
+        "tags": ["annotations"],
+        "parameters": [
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "201": {
+            "description": "Đã tạo",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Annotation"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AnnotationInput"}}}}
+      }
+    },
+    "/annotations/{id}": {
+      "get": {
+        "operationId": "getAnnotation",
+        "tags": ["annotations"],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Annotation"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "patch": {
+        "operationId": "updateAnnotation",
+        "tags": ["annotations"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Annotation"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AnnotationInput"}}}}
+      },
+      "delete": {
+        "operationId": "deleteAnnotation",
+        "tags": ["annotations"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {"204":{"description":"Đã xóa"},"default":{"$ref":"#/components/responses/Failure"}}
+      }
+    },
+    "/collections": {
+      "get": {
+        "operationId": "listCollections",
+        "tags": ["collections"],
+        "parameters": [
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"workspace_id","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/Collection"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "post": {
+        "operationId": "createCollection",
+        "tags": ["collections"],
+        "parameters": [
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "201": {
+            "description": "Đã tạo",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Collection"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CollectionInput"}}}}
+      }
+    },
+    "/collections/{id}": {
+      "get": {
+        "operationId": "getCollection",
+        "tags": ["collections"],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Collection"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "patch": {
+        "operationId": "updateCollection",
+        "tags": ["collections"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Collection"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CollectionInput"}}}}
+      },
+      "delete": {
+        "operationId": "deleteCollection",
+        "tags": ["collections"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {"204":{"description":"Đã xóa"},"default":{"$ref":"#/components/responses/Failure"}}
+      }
+    },
+    "/preferences": {
+      "get": {
+        "operationId": "getPreferences",
+        "tags": ["preferences"],
+        "parameters": [{"name":"workspace_id","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Preferences"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "put": {
+        "operationId": "setPreferences",
+        "tags": ["preferences"],
+        "parameters": [
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Preferences"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Preferences"}}}}
+      }
+    },
+    "/usage": {
+      "get": {
+        "operationId": "listUsage",
+        "tags": ["usage"],
+        "parameters": [
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"scope_id","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"period","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/Usage"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/quotas": {
+      "get": {
+        "operationId": "listQuotas",
+        "tags": ["quotas"],
+        "parameters": [
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"scope_id","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/Quota"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "post": {
+        "operationId": "createQuota",
+        "tags": ["quotas"],
+        "parameters": [
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "201": {
+            "description": "Đã tạo",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Quota"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QuotaInput"}}}}
+      }
+    },
+    "/quotas/{id}": {
+      "put": {
+        "operationId": "updateQuota",
+        "tags": ["quotas"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Quota"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QuotaInput"}}}}
+      }
+    },
+    "/principals": {
+      "post": {
+        "operationId": "registerPrincipal",
+        "tags": ["principals"],
+        "parameters": [
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "201": {
+            "description": "Đã tạo",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Principal"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/MemberInvitation"}}}}
+      },
+      "get": {
+        "operationId": "listPrincipals",
+        "tags": ["principals"],
+        "parameters": [
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/Principal"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/workspaces/{id}/sources": {
+      "post": {
+        "operationId": "mountSource",
+        "tags": ["workspaces"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "201": {
+            "description": "Đã tạo",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/SourceMount"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SourceMount"}}}}
+      },
+      "get": {
+        "operationId": "workspaceSources",
+        "tags": ["workspaces"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/SourceMount"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/workspaces/{id}/sources/{sourceId}": {
+      "delete": {
+        "operationId": "unmountSource",
+        "tags": ["workspaces"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"sourceId","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {"204":{"description":"Đã xóa"},"default":{"$ref":"#/components/responses/Failure"}}
+      }
+    },
+    "/operations/{id}/cancel": {
+      "post": {
+        "operationId": "cancelOperation",
+        "tags": ["operations"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "202": {
+            "description": "Đã tiếp nhận",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Accepted"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema":{"type":"object","additionalProperties":false,"properties":{"reason":{"type":"string","minLength":1}},"required":["reason"]}}
+          }
+        }
+      }
+    },
+    "/operations/{id}/retry": {
+      "post": {
+        "operationId": "retryOperation",
+        "tags": ["operations"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "202": {
+            "description": "Đã tiếp nhận",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Accepted"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema":{"type":"object","additionalProperties":false,"properties":{"reason":{"type":"string","minLength":1}},"required":["reason"]}}
+          }
+        }
+      }
+    },
+    "/sources/{id}/deletion-preview": {
+      "get": {
+        "operationId": "previewDeletion",
+        "tags": ["sources"],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "source_id": {"type":"string","minLength":1,"maxLength":160},
+                    "visible_workspace_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+                    "requires_admin": {"type":"boolean"},
+                    "retention_summary": {"type":"string","minLength":1}
+                  },
+                  "required": ["source_id","visible_workspace_ids","requires_admin","retention_summary"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/documents/{id}/versions": {
+      "get": {
+        "operationId": "documentVersions",
+        "tags": ["documents"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {"type":"array","items":{"$ref":"#/components/schemas/Document"},"minItems":0,"maxItems":100},
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/connectors": {
+      "get": {
+        "operationId": "listConnectors",
+        "tags": ["connectors"],
+        "parameters": [
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"workspace_id","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "provider": {"type":"string","minLength":1,"maxLength":160},
+                          "version": {"type":"string","minLength":1},
+                          "enabled": {"type":"boolean"},
+                          "capabilities": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {"delta":{"type":"boolean"},"inventory":{"type":"boolean"},"events":{"type":"boolean"},"verify":{"type":"boolean"}},
+                            "required": ["delta","inventory","events","verify"]
+                          }
+                        },
+                        "required": ["provider","version","enabled","capabilities"]
+                      },
+                      "minItems": 0,
+                      "maxItems": 100
+                    }
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/access-domains": {
+      "get": {
+        "operationId": "listAccessDomains",
+        "tags": ["access-domains"],
+        "parameters": [
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"workspace_id","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "access_domain_id": {"type":"string","minLength":1,"maxLength":160},
+                          "name": {"type":"string","minLength":1},
+                          "valid_until": {"type":"string","format":"date-time"}
+                        },
+                        "required": ["access_domain_id","name"]
+                      },
+                      "minItems": 0,
+                      "maxItems": 100
+                    },
+                    "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/submissions/{id}/preview": {
+      "get": {
+        "operationId": "reviewContent",
+        "tags": ["submissions"],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}}],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "submission_id": {"type":"string","minLength":1,"maxLength":160},
+                    "version": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"},
+                    "excerpt": {"type":"string","minLength":1},
+                    "scope_description": {"type":"string","minLength":1},
+                    "complete": {"type":"boolean"}
+                  },
+                  "required": ["submission_id","version","excerpt","scope_description","complete"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
+    "/invitations": {
+      "post": {
+        "operationId": "inviteMember",
+        "tags": ["invitations"],
+        "parameters": [
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "201": {
+            "description": "Đã tạo",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {"invitation_id":{"type":"string","minLength":1,"maxLength":160},"expires_at":{"type":"string","format":"date-time"}},
+                  "required": ["invitation_id","expires_at"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "workspace_id": {"type":"string","minLength":1,"maxLength":160},
+                  "principal_id": {"type":"string","minLength":1,"maxLength":160},
+                  "role": {"type":"string","enum":["member","manager"]},
+                  "expires_at": {"type":"string","format":"date-time"}
+                },
+                "required": ["workspace_id","principal_id","role","expires_at"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/invitations/{id}/accept": {
+      "post": {
+        "operationId": "acceptInvite",
+        "tags": ["invitations"],
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses": {
+          "202": {
+            "description": "Đã tiếp nhận",
+            "headers": {"ETag":{"schema":{"type":"string","minLength":1},"description":"Version của bản ghi khi áp dụng."}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Accepted"}}}
+          },
+          "default": {"$ref":"#/components/responses/Failure"}
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"type":"object","additionalProperties":false,"properties":{}}}}}
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {"code":{"type":"string","minLength":1,"maxLength":160},"message":{"type":"string","minLength":1},"retryable":{"type":"boolean"}},
+            "required": ["code","message","retryable"]
+          },
+          "request_id": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["error","request_id"]
+      },
+      "Accepted": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"operation_id":{"type":"string","minLength":1,"maxLength":160}},
+        "required": ["operation_id"]
+      },
+      "Operation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "operation_id": {"type":"string","minLength":1,"maxLength":160},
+          "state": {"type":"string","enum":["queued","running","published","succeeded","failed","cancelled","partial"]},
+          "stage": {"type":"string","minLength":1,"maxLength":160},
+          "source_id": {"type":"string","minLength":1,"maxLength":160},
+          "published_revision": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"},
+          "enrichment": {"type":"string","enum":["skipped","pending","ready","failed"]},
+          "retryable": {"type":"boolean"},
+          "error_code": {"type":"string","minLength":1,"maxLength":160},
+          "progress": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "completed": {"type":"integer","minimum":0,"maximum":2147483647},
+              "total": {"anyOf":[{"type":"integer","minimum":0,"maximum":2147483647},{"type":"null"}]},
+              "unit": {"type":"string","minLength":1,"maxLength":160}
+            },
+            "required": ["completed","total","unit"]
+          },
+          "cancellable": {"type":"boolean"}
+        },
+        "required": ["operation_id","state","stage"]
+      },
+      "ConnectionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":160},
+          "provider": {"type":"string","enum":["servicenow"]},
+          "base_url": {"type":"string","format":"uri","pattern":"^https://[^/?#@]+/?$"},
+          "auth_type": {"type":"string","enum":["oauth_client_credentials"]},
+          "secret_ref": {"type":"string","minLength":1,"maxLength":500},
+          "access_domain_id": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["name","provider","base_url","auth_type","secret_ref","access_domain_id"]
+      },
+      "Rotate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"secret_ref":{"type":"string","minLength":1,"maxLength":500}},
+        "required": ["secret_ref"]
+      },
+      "Connection": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "connection_id": {"type":"string","minLength":1,"maxLength":160},
+          "config_version": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"},
+          "status": {"type":"string","enum":["draft","verified","error","disabled","revoked","expired"]},
+          "capabilities": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {"delta":{"type":"boolean"},"inventory":{"type":"boolean"},"events":{"type":"boolean"},"verify":{"type":"boolean"}},
+            "required": ["delta","inventory","events","verify"]
+          },
+          "name": {"type":"string","minLength":1,"maxLength":160},
+          "base_url": {"type":"string","format":"uri","pattern":"^https://[^/?#@]+/?$"},
+          "provider": {"type":"string","enum":["servicenow"]},
+          "access_domain_id": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["connection_id","config_version","status"]
+      },
+      "DiscoveryAccepted": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"discovery_id":{"type":"string","minLength":1,"maxLength":160},"operation_id":{"type":"string","minLength":1,"maxLength":160}},
+        "required": ["discovery_id","operation_id"]
+      },
+      "Discovery": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "discovery_id": {"type":"string","minLength":1,"maxLength":160},
+          "connection_id": {"type":"string","minLength":1,"maxLength":160},
+          "config_version": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"},
+          "state": {"type":"string","enum":["queued","running","published","succeeded","failed","cancelled","partial"]},
+          "expires_at": {"type":"string","format":"date-time"},
+          "partitions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "partition": {"type":"string","minLength":1,"maxLength":160},
+                "status": {"type":"string","enum":["available","blocked","unsupported","unknown"]},
+                "fields": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":200},
+                "estimated_rows": {"anyOf":[{"type":"integer","minimum":0,"maximum":9007199254740991},{"type":"null"}]},
+                "reason": {"type":"string","minLength":1,"maxLength":160},
+                "filter_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+                "required_fields": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100}
+              },
+              "required": ["partition","status","fields"]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "estimate": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "requests": {"anyOf":[{"type":"integer","minimum":0,"maximum":2147483647},{"type":"null"}]},
+              "bytes": {"anyOf":[{"type":"integer","minimum":0,"maximum":9007199254740991},{"type":"null"}]},
+              "embedding_tokens": {"anyOf":[{"type":"integer","minimum":0,"maximum":2147483647},{"type":"null"}]}
+            },
+            "required": ["requests","bytes","embedding_tokens"]
+          }
+        },
+        "required": ["discovery_id","connection_id","config_version","state"]
+      },
+      "SyncPolicy": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "interval_seconds": {"type":"integer","minimum":60,"maximum":2147483647},
+          "reconcile_seconds": {"type":"integer","minimum":3600,"maximum":2147483647}
+        },
+        "required": ["interval_seconds","reconcile_seconds"]
+      },
+      "EmbeddingPolicy": {"type":"object","additionalProperties":false,"properties":{"mode":{"type":"string","enum":["off","selective"]}},"required":["mode"]},
+      "CreateSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "connection_id": {"type":"string","minLength":1,"maxLength":160},
+          "discovery_id": {"type":"string","minLength":1,"maxLength":160},
+          "selection": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "partition": {"type":"string","minLength":1,"maxLength":160},
+                "fields": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":200,"uniqueItems":true},
+                "filter_id": {"type":"string","minLength":1,"maxLength":160}
+              },
+              "required": ["partition","fields"]
+            },
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "sync_policy": {"$ref":"#/components/schemas/SyncPolicy"},
+          "embedding_policy": {"$ref":"#/components/schemas/EmbeddingPolicy"},
+          "workspace_id": {"type":"string","minLength":1,"maxLength":160},
+          "name": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["connection_id","discovery_id","selection","sync_policy","embedding_policy"]
+      },
+      "SourceAccepted": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"source_id":{"type":"string","minLength":1,"maxLength":160},"operation_id":{"type":"string","minLength":1,"maxLength":160}},
+        "required": ["source_id","operation_id"]
+      },
+      "Source": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {"type":"string","minLength":1,"maxLength":160},
+          "name": {"type":"string","minLength":1,"maxLength":160},
+          "provider": {"type":"string","enum":["file","servicenow"]},
+          "capabilities": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {"delta":{"type":"boolean"},"inventory":{"type":"boolean"},"events":{"type":"boolean"},"verify":{"type":"boolean"}},
+            "required": ["delta","inventory","events","verify"]
+          },
+          "status": {"type":"string","minLength":1,"maxLength":160},
+          "epoch": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"},
+          "published_revision": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"},
+          "enrichment_revision": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"},
+          "coverage": {"type":"string","enum":["complete","partial","unknown"]},
+          "covered_through": {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},
+          "partitions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "partition": {"type":"string","minLength":1,"maxLength":160},
+                "coverage": {"type":"string","enum":["complete","partial","unknown"]},
+                "covered_through": {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},
+                "last_error": {"type":"string","minLength":1,"maxLength":160}
+              },
+              "required": ["partition","coverage"]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "etag": {"type":"string","minLength":1,"maxLength":160},
+          "sync_policy": {"$ref":"#/components/schemas/SyncPolicy"},
+          "embedding_policy": {"$ref":"#/components/schemas/EmbeddingPolicy"},
+          "selection": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "partition": {"type":"string","minLength":1,"maxLength":160},
+                "fields": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":200,"uniqueItems":true},
+                "filter_id": {"type":"string","minLength":1,"maxLength":160}
+              },
+              "required": ["partition","fields"]
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "required": ["source_id","name","provider","status"]
+      },
+      "SourceUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {"type":"string","enum":["paused","active"]},
+          "sync_policy": {"$ref":"#/components/schemas/SyncPolicy"},
+          "embedding_policy": {"$ref":"#/components/schemas/EmbeddingPolicy"},
+          "discovery_id": {"type":"string","minLength":1,"maxLength":160},
+          "selection": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "partition": {"type":"string","minLength":1,"maxLength":160},
+                "fields": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":200,"uniqueItems":true},
+                "filter_id": {"type":"string","minLength":1,"maxLength":160}
+              },
+              "required": ["partition","fields"]
+            },
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "connection_id": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "minProperties": 1,
+        "dependentRequired": {"selection":["discovery_id"],"discovery_id":["selection"],"connection_id":["discovery_id","selection"]}
+      },
+      "Sync": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"mode":{"type":"string","enum":["initial","delta","full","reconcile"]}},
+        "required": ["mode"]
+      },
+      "Refresh": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "resource_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":100,"uniqueItems":true},
+          "partitions": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":100,"uniqueItems":true},
+          "reason": {"type":"string","minLength":1}
+        },
+        "required": ["reason"],
+        "oneOf": [{"required":["resource_ids"]},{"required":["partitions"]}]
+      },
+      "Event": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {"type":"string","minLength":1,"maxLength":160},
+          "partition": {"type":"string","minLength":1,"maxLength":160},
+          "external_id": {"type":"string","minLength":1,"maxLength":160},
+          "action": {"type":"string","enum":["insert","update","delete","acl_change"]}
+        },
+        "required": ["event_id","partition","external_id","action"]
+      },
+      "Run": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {"type":"string","minLength":1,"maxLength":160},
+          "operation_id": {"type":"string","minLength":1,"maxLength":160},
+          "mode": {"type":"string","enum":["initial","delta","full","reconcile","refresh"]},
+          "state": {"type":"string","enum":["queued","running","published","succeeded","failed","cancelled","partial"]},
+          "published_revision": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"},
+          "coverage": {"type":"string","enum":["complete","partial","unknown"]},
+          "started_at": {"type":"string","format":"date-time"},
+          "finished_at": {"type":"string","format":"date-time"}
+        },
+        "required": ["run_id","operation_id","mode","state"]
+      },
+      "FileUpload": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "file": {"type":"string","format":"binary"},
+          "scope": {"type":"string","enum":["personal","session"]},
+          "title": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["file"]
+      },
+      "UploadAccepted": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {"type":"string","minLength":1,"maxLength":160},
+          "operation_id": {"type":"string","minLength":1,"maxLength":160},
+          "processing_level": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["document_id","operation_id"]
+      },
+      "Document": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {"type":"string","minLength":1,"maxLength":160},
+          "title": {"type":"string","minLength":1,"maxLength":160},
+          "version": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"},
+          "scope": {"type":"string","enum":["personal","session","workspace"]},
+          "status": {"type":"string","minLength":1,"maxLength":160},
+          "expires_at": {"type":"string","format":"date-time"}
+        },
+        "required": ["document_id","title","version","scope","status"]
+      },
+      "Submission": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"},
+          "workspace_id": {"type":"string","minLength":1,"maxLength":160},
+          "section_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":100}
+        },
+        "required": ["version","workspace_id"]
+      },
+      "Decision": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"decision":{"type":"string","enum":["approve","reject"]},"reason":{"type":"string","minLength":1}},
+        "required": ["decision","reason"]
+      },
+      "Selector": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {"source_id":{"type":"string","minLength":1,"maxLength":160},"mode":{"type":"string","enum":["latest"]}},
+            "required": ["source_id","mode"]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source_id": {"type":"string","minLength":1,"maxLength":160},
+              "mode": {"type":"string","enum":["pin"]},
+              "epoch": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"},
+              "published_revision": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"}
+            },
+            "required": ["source_id","mode","epoch","published_revision"]
+          }
+        ]
+      },
+      "Freshness": {
+        "oneOf": [
+          {"type":"object","additionalProperties":false,"properties":{"mode":{"type":"string","enum":["cached"]}},"required":["mode"]},
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {"mode":{"type":"string","enum":["bounded"]},"max_age_seconds":{"type":"integer","minimum":1,"maximum":2147483647}},
+            "required": ["mode","max_age_seconds"]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "mode": {"type":"string","enum":["verify_source"]},
+              "resource_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":100},
+              "partitions": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":100}
+            },
+            "required": ["mode"],
+            "anyOf": [{"required":["resource_ids"]},{"required":["partitions"]}]
+          }
+        ]
+      },
+      "Resolve": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {"type":"string","minLength":1,"maxLength":160},
+          "sources": {"type":"array","items":{"$ref":"#/components/schemas/Selector"},"minItems":0,"maxItems":100},
+          "collection_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+          "include_personal": {"type":"boolean"},
+          "freshness": {"$ref":"#/components/schemas/Freshness"}
+        },
+        "required": ["sources","include_personal","freshness"]
+      },
+      "Warning": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {"type":"string","minLength":1,"maxLength":160},
+          "source_id": {"type":"string","minLength":1,"maxLength":160},
+          "message": {"type":"string","minLength":1}
+        },
+        "required": ["code"]
+      },
+      "Snapshot": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "expires_at": {"type":"string","format":"date-time"},
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "source_id": {"type":"string","minLength":1,"maxLength":160},
+                "epoch": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"},
+                "published_revision": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"},
+                "enrichment_revision": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"},
+                "coverage": {"type":"string","enum":["complete","partial","unknown"]},
+                "covered_through": {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},
+                "native_ref": {"type":"string","minLength":1}
+              },
+              "required": ["source_id","epoch","published_revision","enrichment_revision","coverage","covered_through"]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "warnings": {"type":"array","items":{"$ref":"#/components/schemas/Warning"},"minItems":0,"maxItems":100}
+        },
+        "required": ["snapshot_id","expires_at","sources","warnings"]
+      },
+      "Evidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "resource_id": {"type":"string","minLength":1,"maxLength":160},
+          "locator": {"type":"string","minLength":1},
+          "version": {"type":"string","minLength":1,"maxLength":160},
+          "excerpt": {"type":"string","minLength":1},
+          "observed_at": {"type":"string","format":"date-time"},
+          "source_id": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["resource_id","locator","version"]
+      },
+      "Node": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type":"string","minLength":1,"maxLength":160},
+          "source_id": {"type":"string","minLength":1,"maxLength":160},
+          "kind": {"type":"string","minLength":1,"maxLength":160},
+          "name": {"type":"string","minLength":1},
+          "version": {"type":"string","minLength":1,"maxLength":160},
+          "excerpt": {"type":"string","minLength":1},
+          "locator": {"type":"string","minLength":1},
+          "match": {"type":"string","minLength":1,"maxLength":160},
+          "observed_at": {"type":"string","format":"date-time"},
+          "evidence": {"type":"array","items":{"$ref":"#/components/schemas/Evidence"},"minItems":0,"maxItems":100}
+        },
+        "required": ["id","source_id","kind","name","version"]
+      },
+      "Edge": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type":"string","minLength":1,"maxLength":160},
+          "from_id": {"type":"string","minLength":1,"maxLength":160},
+          "to_id": {"type":"string","minLength":1,"maxLength":160},
+          "relation": {"type":"string","minLength":1,"maxLength":160},
+          "evidence": {"type":"array","items":{"$ref":"#/components/schemas/Evidence"},"minItems":1,"maxItems":100},
+          "method": {"type":"string","minLength":1,"maxLength":160},
+          "confidence": {"type":"number","minimum":0,"maximum":1}
+        },
+        "required": ["id","from_id","to_id","relation","evidence"]
+      },
+      "Overview": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "max_tokens": {"type":"integer","minimum":1,"maximum":8000},
+          "source_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100}
+        },
+        "required": ["snapshot_id"]
+      },
+      "Search": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "max_tokens": {"type":"integer","minimum":1,"maximum":8000},
+          "mode": {"type":"string","enum":["ranked","list"]},
+          "query": {"type":"string","minLength":1},
+          "filters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+              "kinds": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+              "tags": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100}
+            }
+          },
+          "limit": {"type":"integer","minimum":1,"maximum":100},
+          "cursor": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["snapshot_id","mode"],
+        "if": {"properties":{"mode":{"const":"ranked"}}},
+        "then": {"required":["query"]}
+      },
+      "Inspect": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "max_tokens": {"type":"integer","minimum":1,"maximum":8000},
+          "resource_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":20},
+          "edge_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":20}
+        },
+        "required": ["snapshot_id"],
+        "oneOf": [{"required":["resource_ids"]},{"required":["edge_ids"]}]
+      },
+      "Expand": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "max_tokens": {"type":"integer","minimum":1,"maximum":8000},
+          "direction": {"type":"string","enum":["in","out","both"]},
+          "relations": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":100},
+          "depth": {"type":"integer","minimum":1,"maximum":3},
+          "limit_nodes": {"type":"integer","minimum":1,"maximum":100},
+          "limit_edges": {"type":"integer","minimum":1,"maximum":200},
+          "cursor": {"type":"string","minLength":1,"maxLength":160},
+          "root_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":20}
+        },
+        "required": ["snapshot_id","root_ids"]
+      },
+      "Path": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "max_tokens": {"type":"integer","minimum":1,"maximum":8000},
+          "from_id": {"type":"string","minLength":1,"maxLength":160},
+          "to_id": {"type":"string","minLength":1,"maxLength":160},
+          "direction": {"type":"string","enum":["in","out","both"]},
+          "relations": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":100},
+          "max_hops": {"type":"integer","minimum":1,"maximum":6}
+        },
+        "required": ["snapshot_id","from_id","to_id"]
+      },
+      "Impact": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "max_tokens": {"type":"integer","minimum":1,"maximum":8000},
+          "direction": {"type":"string","enum":["in","out","both"]},
+          "relations": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":100},
+          "depth": {"type":"integer","minimum":1,"maximum":3},
+          "limit_nodes": {"type":"integer","minimum":1,"maximum":100},
+          "limit_edges": {"type":"integer","minimum":1,"maximum":200},
+          "cursor": {"type":"string","minLength":1,"maxLength":160},
+          "resource_id": {"type":"string","minLength":1,"maxLength":160},
+          "change_type": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["snapshot_id","resource_id","change_type"]
+      },
+      "GraphResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "warnings": {"type":"array","items":{"$ref":"#/components/schemas/Warning"},"minItems":0,"maxItems":100},
+          "truncated": {"type":"boolean"},
+          "stop_reason": {"type":"string","enum":["complete","depth","node_limit","edge_limit","time_limit","token_limit","partial_coverage","hop_limit","visit_limit"]},
+          "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]},
+          "nodes": {"type":"array","items":{"$ref":"#/components/schemas/Node"},"minItems":0,"maxItems":100},
+          "edges": {"type":"array","items":{"$ref":"#/components/schemas/Edge"},"minItems":0,"maxItems":200},
+          "path": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":7}
+        },
+        "required": ["snapshot_id","warnings","truncated","stop_reason","next_cursor","nodes","edges"]
+      },
+      "Results": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "warnings": {"type":"array","items":{"$ref":"#/components/schemas/Warning"},"minItems":0,"maxItems":100},
+          "truncated": {"type":"boolean"},
+          "stop_reason": {"type":"string","enum":["complete","depth","node_limit","edge_limit","time_limit","token_limit","partial_coverage","hop_limit","visit_limit"]},
+          "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]},
+          "items": {"type":"array","items":{"$ref":"#/components/schemas/Node"},"minItems":0,"maxItems":100}
+        },
+        "required": ["snapshot_id","warnings","truncated","stop_reason","next_cursor","items"]
+      },
+      "OverviewResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "warnings": {"type":"array","items":{"$ref":"#/components/schemas/Warning"},"minItems":0,"maxItems":100},
+          "truncated": {"type":"boolean"},
+          "stop_reason": {"type":"string","enum":["complete","depth","node_limit","edge_limit","time_limit","token_limit","partial_coverage","hop_limit","visit_limit"]},
+          "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]},
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "source_id": {"type":"string","minLength":1,"maxLength":160},
+                "coverage": {"type":"string","enum":["complete","partial","unknown"]},
+                "kinds": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+                "count": {"type":"integer","minimum":0,"maximum":2147483647}
+              },
+              "required": ["source_id","coverage","kinds"]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          }
+        },
+        "required": ["snapshot_id","warnings","truncated","stop_reason","next_cursor","items"]
+      },
+      "Session": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "actor_id": {"type":"string","minLength":1,"maxLength":160},
+          "tenant_id": {"type":"string","minLength":1,"maxLength":160},
+          "authz_version": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"},
+          "expires_at": {"type":"string","format":"date-time"}
+        },
+        "required": ["actor_id","tenant_id","authz_version","expires_at"]
+      },
+      "Workspace": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"workspace_id":{"type":"string","minLength":1,"maxLength":160},"name":{"type":"string","minLength":1,"maxLength":160}},
+        "required": ["workspace_id","name"]
+      },
+      "MembershipInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "principal_id": {"type":"string","minLength":1,"maxLength":160},
+          "role": {"type":"string","enum":["member","manager"]},
+          "expires_at": {"type":"string","format":"date-time"}
+        },
+        "required": ["principal_id","role"]
+      },
+      "Membership": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "membership_id": {"type":"string","minLength":1,"maxLength":160},
+          "workspace_id": {"type":"string","minLength":1,"maxLength":160},
+          "principal_id": {"type":"string","minLength":1,"maxLength":160},
+          "role": {"type":"string","minLength":1,"maxLength":160},
+          "expires_at": {"type":"string","format":"date-time"},
+          "etag": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["membership_id","workspace_id","principal_id","role"]
+      },
+      "GrantInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "principal_id": {"type":"string","minLength":1,"maxLength":160},
+          "scope_type": {"type":"string","enum":["source","workspace","collection","document","connection","tenant"]},
+          "scope_id": {"type":"string","minLength":1,"maxLength":160},
+          "action": {
+            "type": "string",
+            "enum": ["read","upload","share","approve","sync","manage_connection","manage_source","manage_grants","manage_members","manage_budget","audit"]
+          },
+          "expires_at": {"type":"string","format":"date-time"},
+          "workspace_id": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["principal_id","scope_type","scope_id","action"]
+      },
+      "Grant": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "principal_id": {"type":"string","minLength":1,"maxLength":160},
+          "scope_type": {"type":"string","enum":["source","workspace","collection","document","connection","tenant"]},
+          "scope_id": {"type":"string","minLength":1,"maxLength":160},
+          "action": {
+            "type": "string",
+            "enum": ["read","upload","share","approve","sync","manage_connection","manage_source","manage_grants","manage_members","manage_budget","audit"]
+          },
+          "expires_at": {"type":"string","format":"date-time"},
+          "workspace_id": {"type":"string","minLength":1,"maxLength":160},
+          "grant_id": {"type":"string","minLength":1,"maxLength":160},
+          "etag": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["principal_id","scope_type","scope_id","action","grant_id"]
+      },
+      "AnnotationInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+              "kind": {"type":"string","enum":["note"]},
+              "target_id": {"type":"string","minLength":1,"maxLength":160},
+              "text": {"type":"string","minLength":1,"maxLength":2000}
+            },
+            "required": ["snapshot_id","kind","target_id","text"]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+              "kind": {"type":"string","enum":["bookmark"]},
+              "target_id": {"type":"string","minLength":1,"maxLength":160}
+            },
+            "required": ["snapshot_id","kind","target_id"]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+              "kind": {"type":"string","enum":["my_link"]},
+              "from_id": {"type":"string","minLength":1,"maxLength":160},
+              "to_id": {"type":"string","minLength":1,"maxLength":160}
+            },
+            "required": ["snapshot_id","kind","from_id","to_id"]
+          }
+        ]
+      },
+      "Annotation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "annotation_id": {"type":"string","minLength":1,"maxLength":160},
+          "kind": {"type":"string","enum":["bookmark","note","my_link"]},
+          "target_id": {"type":"string","minLength":1,"maxLength":160},
+          "text": {"type":"string","minLength":1},
+          "from_id": {"type":"string","minLength":1,"maxLength":160},
+          "to_id": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["annotation_id","kind"]
+      },
+      "Preferences": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "language": {"type":"string","minLength":1,"maxLength":160},
+          "include_personal": {"type":"boolean"},
+          "workspace_id": {"type":"string","minLength":1,"maxLength":160},
+          "default_mode": {"type":"string","enum":["cached","bounded"]},
+          "max_age_seconds": {"type":"integer","minimum":1,"maximum":2147483647}
+        },
+        "dependentRequired": {"max_age_seconds":["default_mode"]}
+      },
+      "CollectionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":160},
+          "resource_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+          "source_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100}
+        },
+        "required": ["name"]
+      },
+      "Collection": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":160},
+          "resource_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+          "source_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+          "collection_id": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["collection_id","name"]
+      },
+      "ViewInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":160},
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "resource_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {"resource_id":{"type":"string","minLength":1,"maxLength":160},"x":{"type":"number"},"y":{"type":"number"}},
+              "required": ["resource_id","x","y"]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "sources": {"type":"array","items":{"$ref":"#/components/schemas/Selector"},"minItems":0,"maxItems":100},
+          "relations": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+          "viewport": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {"x":{"type":"number"},"y":{"type":"number"},"zoom":{"type":"number","exclusiveMinimum":0}},
+            "required": ["x","y","zoom"]
+          }
+        },
+        "required": ["name","snapshot_id","resource_ids"]
+      },
+      "View": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":160},
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160,"description":"Nếu có, đây là ID đã resolve lại khi mở view."},
+          "resource_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {"resource_id":{"type":"string","minLength":1,"maxLength":160},"x":{"type":"number"},"y":{"type":"number"}},
+              "required": ["resource_id","x","y"]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "sources": {"type":"array","items":{"$ref":"#/components/schemas/Selector"},"minItems":0,"maxItems":100},
+          "relations": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+          "viewport": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {"x":{"type":"number"},"y":{"type":"number"},"zoom":{"type":"number","exclusiveMinimum":0}},
+            "required": ["x","y","zoom"]
+          },
+          "view_id": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["view_id","name","resource_ids"]
+      },
+      "Quota": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scope_type": {"type":"string","enum":["tenant","principal"]},
+          "scope_id": {"type":"string","minLength":1,"maxLength":160},
+          "unit": {"type":"string","minLength":1,"maxLength":160},
+          "period": {"type":"string","enum":["day","month"]},
+          "limit": {"type":"integer","minimum":0,"maximum":9007199254740991},
+          "quota_id": {"type":"string","minLength":1,"maxLength":160},
+          "etag": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["scope_type","scope_id","unit","period","limit","quota_id"]
+      },
+      "Usage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scope_type": {"type":"string","enum":["tenant","principal"]},
+          "scope_id": {"type":"string","minLength":1,"maxLength":160},
+          "unit": {"type":"string","minLength":1,"maxLength":160},
+          "period": {"type":"string","enum":["day","month"]},
+          "limit": {"type":"integer","minimum":0,"maximum":9007199254740991},
+          "used": {"type":"integer","minimum":0,"maximum":9007199254740991},
+          "reserved": {"type":"integer","minimum":0,"maximum":9007199254740991},
+          "available": {"type":"integer","minimum":0,"maximum":9007199254740991}
+        },
+        "required": ["scope_type","scope_id","unit","period","limit","used","reserved","available"]
+      },
+      "AuditItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {"type":"string","minLength":1,"maxLength":160},
+          "actor_id": {"type":"string","minLength":1,"maxLength":160},
+          "action": {"type":"string","minLength":1,"maxLength":160},
+          "at": {"type":"string","format":"date-time"},
+          "outcome": {"type":"string","minLength":1,"maxLength":160},
+          "request_id": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["event_id","actor_id","action","at","outcome","request_id"]
+      },
+      "SubmissionStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "submission_id": {"type":"string","minLength":1,"maxLength":160},
+          "state": {"type":"string","minLength":1,"maxLength":160},
+          "document_id": {"type":"string","minLength":1,"maxLength":160},
+          "version": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"}
+        },
+        "required": ["submission_id","state"]
+      },
+      "Principal": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "principal_id": {"type":"string","minLength":1,"maxLength":160},
+          "display_name": {"type":"string","minLength":1},
+          "status": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["principal_id","display_name","status"]
+      },
+      "SourceMount": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {"type":"string","minLength":1,"maxLength":160},
+          "workspace_id": {"type":"string","minLength":1,"maxLength":160},
+          "etag": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["source_id","workspace_id"]
+      },
+      "MemberInvitation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "issuer": {"type":"string","minLength":1},
+          "subject": {"type":"string","minLength":1,"maxLength":160},
+          "display_name": {"type":"string","minLength":1}
+        },
+        "required": ["issuer","subject","display_name"]
+      },
+      "QuotaInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scope_type": {"type":"string","enum":["tenant","principal"]},
+          "scope_id": {"type":"string","minLength":1,"maxLength":160},
+          "unit": {"type":"string","minLength":1,"maxLength":160},
+          "period": {"type":"string","enum":["day","month"]},
+          "limit": {"type":"integer","minimum":0,"maximum":9007199254740991}
+        },
+        "required": ["scope_type","scope_id","unit","period","limit"]
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {"type":"http","scheme":"bearer"},
+      "webSession": {"type":"apiKey","in":"cookie","name":"lake_session"},
+      "eventSignature": {"type":"apiKey","in":"header","name":"X-Event-Signature"}
+    },
+    "responses": {
+      "Failure": {
+        "description": "Lỗi đã lọc theo quyền. Mã lỗi và xử lý trong api.md.",
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+      }
+    }
+  }
+}

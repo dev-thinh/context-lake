@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="vi">
+   <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width,initial-scale=1" />
+      <title>Context Lake · Đồ thị dữ liệu</title>
+      <link rel="stylesheet" href="style.css" />
+   </head>
+   <body>
+      <header>
+         <div class="brand">
+            <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+               <rect width="32" height="32" rx="9" fill="#0b5951" />
+               <path
+                  d="M6 12 16 7l10 5-10 5zM6 17l10 5 10-5M6 22l10 5 10-5"
+                  stroke="#a0f0bf"
+                  stroke-width="2"
+                  fill="none"
+                  stroke-linejoin="round"
+               /></svg
+            >Context Lake
+         </div>
+         <div class="crumb">Đồ thị dữ liệu</div>
+         <div class="spacer"></div>
+         <input id="files" type="file" accept=".md,.txt,.json" multiple hidden><button id="import" class="primary" data-i="plus">Thêm tệp</button
+         ><button
+            id="help"
+            title="Hướng dẫn"
+            aria-label="Hướng dẫn"
+            data-i="help"
+         ></button
+         ><button id="export" data-i="download">Xuất JSON</button>
+      </header>
+      <main>
+         <aside id="filters">
+            <div class="section">
+               <h2>Khám phá</h2>
+               <div class="search">
+                  <span data-i="search"></span
+                  ><input
+                     type="search"
+                     id="query"
+                     aria-label="Tìm nút"
+                     placeholder="Tìm nút, mã, tài liệu…"
+                  /><kbd>/</kbd>
+               </div>
+               <div id="matches"></div>
+            </div>
+            <div class="section">
+               <div class="row">
+                  <h3>Loại dữ liệu</h3>
+                  <button class="text" id="all">Tất cả</button>
+               </div>
+               <div id="sources"></div><div id="fileList"></div>
+            </div>
+            <div class="section">
+               <h3>Quan hệ</h3>
+               <div id="types"></div>
+            </div>
+            <div class="section">
+               <h3>Đã đánh dấu</h3>
+               <div id="stars"></div>
+            </div>
+            <div class="tip">
+               Kéo nút để sắp xếp. Kéo nền để di chuyển đồ thị.
+            </div>
+         </aside>
+         <section id="canvas" aria-label="Đồ thị tri thức">
+            <div class="tools">
+               <button
+                  id="filter"
+                  data-i="filter"
+                  aria-label="Bật tắt bộ lọc"
+               ></button>
+               <div id="count" aria-live="polite"></div>
+               <div class="spacer"></div>
+               <button id="focus" data-i="focus">Lân cận</button
+               ><button id="path" data-i="route">Tìm đường</button>
+            </div>
+            <svg id="map" aria-label="Các nút và quan hệ" tabindex="0">
+               <defs>
+                  <marker
+                     id="arrow"
+                     markerWidth="7"
+                     markerHeight="7"
+                     refX="6"
+                     refY="3.5"
+                     orient="auto"
+                     markerUnits="userSpaceOnUse"
+                  >
+                     <path d="M0 0 7 3.5 0 7z" fill="#829999" />
+                  </marker>
+               </defs>
+               <g id="scene"></g>
+            </svg>
+            <section id="empty">
+<svg viewBox="0 0 120 86" width="115" aria-hidden="true"><g fill="none" stroke="#91b6ae" stroke-width="2"><path d="M20 25L62 45 93 17M62 45 29 72M62 45 101 66"/></g><g fill="white" stroke="#218373" stroke-width="2.5"><circle cx="20" cy="25" r="8"/><circle cx="93" cy="17" r="6"/><circle cx="29" cy="72" r="5"/><circle cx="101" cy="66" r="9"/></g><circle cx="62" cy="45" r="17" fill="#0c665b"/><path d="M54 45h16m-8-8v16" stroke="white" stroke-width="2.2"/></svg>
+<h1>Chưa có dữ liệu</h1><p>Thả tài liệu hoặc bản ghi vào đây để xem nội dung và các mối liên hệ giữa chúng.</p>
+<button class="primary" id="first" data-i="plus">Chọn tệp từ máy</button>
+<small>Markdown, TXT hoặc JSON · Tối đa 2 MB</small>
+<p class="privacy">Chỉ xử lý trong tab này. Tải lại trang sẽ xóa phiên.</p>
+</section><div id="notice" hidden></div>
+            <div class="bottom">
+               <div class="zoom">
+                  <button
+                     id="minus"
+                     aria-label="Thu nhỏ"
+                     data-i="minus"
+                  ></button
+                  ><output id="scale"></output
+                  ><button
+                     id="plus"
+                     aria-label="Phóng to"
+                     data-i="plus"
+                  ></button
+                  ><button
+                     id="fit"
+                     aria-label="Vừa khung"
+                     title="Vừa khung"
+                     data-i="fit"
+                  ></button>
+               </div>
+               <button
+                  id="reset"
+                  data-i="reset"
+                  title="Đưa các nút về vị trí ban đầu"
+               >
+                  Xếp lại
+               </button>
+               <div class="spacer"></div>
+               <button id="details" data-i="panel">Chi tiết</button>
+            </div>
+         </section>
+         <aside id="inspector"></aside>
+      </main>
+      <dialog id="modal">
+         <form method="dialog">
+            <div class="row">
+               <h2 id="dialogTitle"></h2>
+               <button aria-label="Đóng" data-i="close"></button>
+            </div>
+            <div id="dialogBody"></div>
+         </form>
+      </dialog>
+      <div id="toast" hidden role="status"></div>
+      <script src="graph.js"></script>
+      <script src="app.js"></script>
+   </body>
+</html>

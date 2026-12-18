@@ -1,0 +1,28 @@
+{
+  "name": "context-lake",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.4",
+  "engines": {
+    "node": "24.19.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:init": "node scripts/init-db.ts",
+    "regression": "node tests/graph.test.cjs && node tests/docs.test.cjs && node tests/explorer.test.cjs && python tests/contracts_test.py"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.15",
+    "@types/node": "24.13.2",
+    "@types/pg": "8.23.1",
+    "linkedom": "0.18.15",
+    "typescript": "5.9.3",
+    "vitest": "4.1.10"
+  }
+}

@@ -1,0 +1,494 @@
+[
+  {
+    "actor": "A",
+    "operationId": "resolveContext",
+    "status": 200,
+    "request": {
+      "sources": [],
+      "include_personal": true,
+      "freshness": {
+        "mode": "cached"
+      }
+    },
+    "response": {
+      "snapshot_id": "empty",
+      "expires_at": "2026-12-18T08:15:00Z",
+      "sources": [],
+      "warnings": []
+    }
+  },
+  {
+    "actor": "A",
+    "operationId": "createConnection",
+    "status": 201,
+    "request": {
+      "provider": "servicenow",
+      "base_url": "https://dev-example.service-now.com",
+      "name": "DEV",
+      "secret_ref": "vault://sn/dev",
+      "auth_type": "oauth_client_credentials",
+      "access_domain_id": "ad_dev"
+    },
+    "response": {
+      "connection_id": "cn_dev",
+      "config_version": "1",
+      "status": "draft"
+    }
+  },
+  {
+    "actor": "A",
+    "operationId": "testConnection",
+    "status": 200,
+    "request": {},
+    "response": {
+      "connection_id": "cn_dev",
+      "config_version": "1",
+      "status": "verified",
+      "capabilities": {
+        "delta": true,
+        "inventory": true,
+        "events": false,
+        "verify": true
+      }
+    }
+  },
+  {
+    "actor": "A",
+    "operationId": "discover",
+    "status": 202,
+    "request": {},
+    "response": {
+      "discovery_id": "ds_dev",
+      "operation_id": "op_discover"
+    }
+  },
+  {
+    "actor": "A",
+    "operationId": "getDiscovery",
+    "status": 200,
+    "response": {
+      "connection_id": "cn_dev",
+      "config_version": "1",
+      "discovery_id": "ds_dev",
+      "state": "succeeded",
+      "expires_at": "2026-12-18T08:15:00Z",
+      "partitions": [
+        {
+          "partition": "sys_db_object",
+          "fields": [
+            "sys_id",
+            "sys_updated_on",
+            "name",
+            "label"
+          ],
+          "status": "available",
+          "estimated_rows": 1
+        },
+        {
+          "partition": "sys_dictionary",
+          "fields": [
+            "sys_id",
+            "sys_updated_on",
+            "name",
+            "element",
+            "column_label"
+          ],
+          "status": "available",
+          "estimated_rows": 1
+        },
+        {
+          "partition": "sys_script",
+          "fields": [
+            "sys_id",
+            "sys_updated_on",
+            "name",
+            "collection",
+            "active",
+            "script"
+          ],
+          "status": "available",
+          "estimated_rows": 1
+        }
+      ],
+      "estimate": {
+        "requests": 6,
+        "bytes": 22000,
+        "embedding_tokens": 0
+      }
+    }
+  },
+  {
+    "actor": "A",
+    "operationId": "resolveContext",
+    "status": 200,
+    "request": {
+      "sources": [],
+      "include_personal": true,
+      "freshness": {
+        "mode": "cached"
+      }
+    },
+    "response": {
+      "snapshot_id": "empty2",
+      "expires_at": "2026-12-18T08:15:00Z",
+      "sources": [],
+      "warnings": []
+    }
+  },
+  {
+    "actor": "A",
+    "operationId": "createSource",
+    "status": 202,
+    "request": {
+      "connection_id": "cn_dev",
+      "discovery_id": "ds_dev",
+      "workspace_id": "itsm",
+      "selection": [
+        {
+          "partition": "sys_db_object",
+          "fields": [
+            "sys_id",
+            "sys_updated_on",
+            "name",
+            "label"
+          ]
+        },
+        {
+          "partition": "sys_dictionary",
+          "fields": [
+            "sys_id",
+            "sys_updated_on",
+            "name",
+            "element",
+            "column_label"
+          ]
+        },
+        {
+          "partition": "sys_script",
+          "fields": [
+            "sys_id",
+            "sys_updated_on",
+            "name",
+            "collection",
+            "active",
+            "script"
+          ]
+        }
+      ],
+      "sync_policy": {
+        "interval_seconds": 900,
+        "reconcile_seconds": 86400
+      },
+      "embedding_policy": {
+        "mode": "off"
+      }
+    },
+    "response": {
+      "operation_id": "op_base",
+      "source_id": "sn_dev"
+    }
+  },
+  {
+    "actor": "A",
+    "operationId": "getOperation",
+    "status": 200,
+    "response": {
+      "operation_id": "op_base",
+      "state": "published",
+      "stage": "publish",
+      "source_id": "sn_dev",
+      "published_revision": "1",
+      "enrichment": "skipped"
+    }
+  },
+  {
+    "actor": "B",
+    "operationId": "resolveContext",
+    "status": 200,
+    "request": {
+      "workspace_id": "itsm",
+      "sources": [
+        {
+          "source_id": "sn_dev",
+          "mode": "latest"
+        },
+        {
+          "source_id": "manual",
+          "mode": "latest"
+        }
+      ],
+      "include_personal": false,
+      "freshness": {
+        "mode": "cached"
+      }
+    },
+    "response": {
+      "snapshot_id": "snap1",
+      "expires_at": "2026-12-18T08:15:00Z",
+      "sources": [
+        {
+          "source_id": "sn_dev",
+          "epoch": "1",
+          "published_revision": "1",
+          "enrichment_revision": "0",
+          "coverage": "complete",
+          "covered_through": "2026-12-18T08:00:00Z"
+        },
+        {
+          "source_id": "manual",
+          "epoch": "1",
+          "published_revision": "8",
+          "enrichment_revision": "0",
+          "coverage": "complete",
+          "covered_through": "2026-12-18T08:00:00Z"
+        }
+      ],
+      "warnings": []
+    }
+  },
+  {
+    "actor": "B",
+    "operationId": "graphExpand",
+    "status": 200,
+    "request": {
+      "snapshot_id": "snap1",
+      "root_ids": [
+        "field"
+      ],
+      "direction": "in",
+      "relations": [
+        "writes",
+        "documents"
+      ],
+      "depth": 1
+    },
+    "response": {
+      "truncated": false,
+      "stop_reason": "complete",
+      "next_cursor": null,
+      "warnings": [],
+      "snapshot_id": "snap1",
+      "nodes": [
+        {
+          "id": "field",
+          "source_id": "sn_dev",
+          "kind": "field",
+          "name": "incident.priority",
+          "version": "field-v1"
+        },
+        {
+          "id": "br",
+          "source_id": "sn_dev",
+          "kind": "business_rule",
+          "name": "Set priority",
+          "version": "rule-v1",
+          "excerpt": "current.priority = 2;"
+        },
+        {
+          "id": "guide",
+          "source_id": "manual",
+          "kind": "section",
+          "name": "Priority guide §2",
+          "version": "guide-v8",
+          "excerpt": "Rule gán priority = 2."
+        }
+      ],
+      "edges": [
+        {
+          "id": "write-1",
+          "from_id": "br",
+          "to_id": "field",
+          "relation": "writes",
+          "evidence": [
+            {
+              "resource_id": "br",
+              "version": "rule-v1",
+              "locator": "sys_script/script:L1"
+            }
+          ]
+        },
+        {
+          "id": "describes",
+          "from_id": "guide",
+          "to_id": "field",
+          "relation": "documents",
+          "evidence": [
+            {
+              "resource_id": "guide",
+              "version": "guide-v8",
+              "locator": "guide.md:L8"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "actor": "A",
+    "operationId": "refreshSource",
+    "status": 202,
+    "request": {
+      "resource_ids": [
+        "br"
+      ],
+      "reason": "verify"
+    },
+    "response": {
+      "operation_id": "op_change"
+    }
+  },
+  {
+    "actor": "A",
+    "operationId": "getOperation",
+    "status": 200,
+    "response": {
+      "operation_id": "op_change",
+      "state": "published",
+      "stage": "publish",
+      "source_id": "sn_dev",
+      "published_revision": "2",
+      "enrichment": "skipped"
+    }
+  },
+  {
+    "actor": "B",
+    "operationId": "resolveContext",
+    "status": 200,
+    "request": {
+      "workspace_id": "itsm",
+      "sources": [
+        {
+          "source_id": "sn_dev",
+          "mode": "latest"
+        },
+        {
+          "source_id": "manual",
+          "mode": "latest"
+        }
+      ],
+      "include_personal": false,
+      "freshness": {
+        "mode": "cached"
+      }
+    },
+    "response": {
+      "snapshot_id": "snap2",
+      "expires_at": "2026-12-18T08:15:00Z",
+      "sources": [
+        {
+          "source_id": "sn_dev",
+          "epoch": "1",
+          "published_revision": "2",
+          "enrichment_revision": "0",
+          "coverage": "complete",
+          "covered_through": "2026-12-18T08:00:00Z"
+        },
+        {
+          "source_id": "manual",
+          "epoch": "1",
+          "published_revision": "8",
+          "enrichment_revision": "0",
+          "coverage": "complete",
+          "covered_through": "2026-12-18T08:00:00Z"
+        }
+      ],
+      "warnings": []
+    }
+  },
+  {
+    "actor": "B",
+    "operationId": "graphExpand",
+    "status": 200,
+    "request": {
+      "snapshot_id": "snap2",
+      "root_ids": [
+        "field"
+      ],
+      "direction": "in",
+      "relations": [
+        "writes",
+        "documents"
+      ],
+      "depth": 1
+    },
+    "response": {
+      "truncated": false,
+      "stop_reason": "complete",
+      "next_cursor": null,
+      "warnings": [],
+      "snapshot_id": "snap2",
+      "nodes": [
+        {
+          "id": "field",
+          "source_id": "sn_dev",
+          "kind": "field",
+          "name": "incident.priority",
+          "version": "field-v1"
+        },
+        {
+          "id": "br",
+          "source_id": "sn_dev",
+          "kind": "business_rule",
+          "name": "Set priority",
+          "version": "rule-v2",
+          "excerpt": "current.priority = 1;"
+        },
+        {
+          "id": "guide",
+          "source_id": "manual",
+          "kind": "section",
+          "name": "Priority guide §2",
+          "version": "guide-v8",
+          "excerpt": "Rule gán priority = 2."
+        }
+      ],
+      "edges": [
+        {
+          "id": "write-2",
+          "from_id": "br",
+          "to_id": "field",
+          "relation": "writes",
+          "evidence": [
+            {
+              "resource_id": "br",
+              "version": "rule-v2",
+              "locator": "sys_script/script:L1"
+            }
+          ]
+        },
+        {
+          "id": "describes",
+          "from_id": "guide",
+          "to_id": "field",
+          "relation": "documents",
+          "evidence": [
+            {
+              "resource_id": "guide",
+              "version": "guide-v8",
+              "locator": "guide.md:L8"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "actor": "B",
+    "operationId": "graphExpand",
+    "status": 409,
+    "request": {
+      "snapshot_id": "snap2",
+      "root_ids": [
+        "field"
+      ]
+    },
+    "response": {
+      "error": {
+        "code": "SNAPSHOT_INVALIDATED",
+        "message": "Quyền đã đổi, cần chọn lại phạm vi.",
+        "retryable": false
+      },
+      "request_id": "req_14"
+    }
+  }
+]

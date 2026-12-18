@@ -1,0 +1,460 @@
+{
+  "version": 1,
+  "transport": "streamable-http",
+  "endpoint": "/mcp",
+  "tools": [
+    {
+      "name": "lake_overview",
+      "description": "Tổng quan phạm vi được phép.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "max_tokens": {"type":"integer","minimum":1,"maximum":8000},
+          "source_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+          "context": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "workspace_id": {"type":"string","minLength":1,"maxLength":160},
+              "sources": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {"source_id":{"type":"string","minLength":1,"maxLength":160},"mode":{"type":"string","enum":["latest"]}},
+                      "required": ["source_id","mode"]
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "source_id": {"type":"string","minLength":1,"maxLength":160},
+                        "mode": {"type":"string","enum":["pin"]},
+                        "epoch": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"},
+                        "published_revision": {"type":"string","pattern":"^(0|[1-9][0-9]*)$"}
+                      },
+                      "required": ["source_id","mode","epoch","published_revision"]
+                    }
+                  ]
+                },
+                "minItems": 0,
+                "maxItems": 100
+              },
+              "collection_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+              "include_personal": {"type":"boolean"},
+              "freshness": {
+                "oneOf": [
+                  {"type":"object","additionalProperties":false,"properties":{"mode":{"type":"string","enum":["cached"]}},"required":["mode"]},
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {"mode":{"type":"string","enum":["bounded"]},"max_age_seconds":{"type":"integer","minimum":1,"maximum":2147483647}},
+                    "required": ["mode","max_age_seconds"]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "mode": {"type":"string","enum":["verify_source"]},
+                      "resource_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":100},
+                      "partitions": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":100}
+                    },
+                    "required": ["mode"],
+                    "anyOf": [{"required":["resource_ids"]},{"required":["partitions"]}]
+                  }
+                ]
+              }
+            },
+            "required": ["sources","include_personal","freshness"]
+          }
+        },
+        "required": [],
+        "oneOf": [{"required":["snapshot_id"]},{"required":["context"]}]
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "code": {"type":"string","minLength":1,"maxLength":160},
+                "source_id": {"type":"string","minLength":1,"maxLength":160},
+                "message": {"type":"string","minLength":1}
+              },
+              "required": ["code"]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "truncated": {"type":"boolean"},
+          "stop_reason": {"type":"string","enum":["complete","depth","node_limit","edge_limit","time_limit","token_limit","partial_coverage","hop_limit","visit_limit"]},
+          "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]},
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "source_id": {"type":"string","minLength":1,"maxLength":160},
+                "coverage": {"type":"string","enum":["complete","partial","unknown"]},
+                "kinds": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+                "count": {"type":"integer","minimum":0,"maximum":2147483647}
+              },
+              "required": ["source_id","coverage","kinds"]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          }
+        },
+        "required": ["snapshot_id","warnings","truncated","stop_reason","next_cursor","items"]
+      },
+      "annotations": {"readOnlyHint":true,"destructiveHint":false}
+    },
+    {
+      "name": "lake_search",
+      "description": "Tìm kiếm có xếp hạng hoặc liệt kê theo bộ lọc.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "max_tokens": {"type":"integer","minimum":1,"maximum":8000},
+          "mode": {"type":"string","enum":["ranked","list"]},
+          "query": {"type":"string","minLength":1},
+          "filters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+              "kinds": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
+              "tags": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100}
+            }
+          },
+          "limit": {"type":"integer","minimum":1,"maximum":100},
+          "cursor": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["snapshot_id","mode"],
+        "if": {"properties":{"mode":{"const":"ranked"}}},
+        "then": {"required":["query"]}
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "code": {"type":"string","minLength":1,"maxLength":160},
+                "source_id": {"type":"string","minLength":1,"maxLength":160},
+                "message": {"type":"string","minLength":1}
+              },
+              "required": ["code"]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "truncated": {"type":"boolean"},
+          "stop_reason": {"type":"string","enum":["complete","depth","node_limit","edge_limit","time_limit","token_limit","partial_coverage","hop_limit","visit_limit"]},
+          "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]},
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {"type":"string","minLength":1,"maxLength":160},
+                "source_id": {"type":"string","minLength":1,"maxLength":160},
+                "kind": {"type":"string","minLength":1,"maxLength":160},
+                "name": {"type":"string","minLength":1},
+                "version": {"type":"string","minLength":1,"maxLength":160},
+                "excerpt": {"type":"string","minLength":1},
+                "locator": {"type":"string","minLength":1},
+                "match": {"type":"string","minLength":1,"maxLength":160},
+                "observed_at": {"type":"string","format":"date-time"},
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "resource_id": {"type":"string","minLength":1,"maxLength":160},
+                      "locator": {"type":"string","minLength":1},
+                      "version": {"type":"string","minLength":1,"maxLength":160},
+                      "excerpt": {"type":"string","minLength":1},
+                      "observed_at": {"type":"string","format":"date-time"},
+                      "source_id": {"type":"string","minLength":1,"maxLength":160}
+                    },
+                    "required": ["resource_id","locator","version"]
+                  },
+                  "minItems": 0,
+                  "maxItems": 100
+                }
+              },
+              "required": ["id","source_id","kind","name","version"]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          }
+        },
+        "required": ["snapshot_id","warnings","truncated","stop_reason","next_cursor","items"]
+      },
+      "annotations": {"readOnlyHint":true,"destructiveHint":false}
+    },
+    {
+      "name": "lake_inspect",
+      "description": "Kiểm tra nội dung hoặc bằng chứng cạnh.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "max_tokens": {"type":"integer","minimum":1,"maximum":8000},
+          "resource_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":20},
+          "edge_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":20}
+        },
+        "required": ["snapshot_id"],
+        "oneOf": [{"required":["resource_ids"]},{"required":["edge_ids"]}]
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "code": {"type":"string","minLength":1,"maxLength":160},
+                "source_id": {"type":"string","minLength":1,"maxLength":160},
+                "message": {"type":"string","minLength":1}
+              },
+              "required": ["code"]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "truncated": {"type":"boolean"},
+          "stop_reason": {"type":"string","enum":["complete","depth","node_limit","edge_limit","time_limit","token_limit","partial_coverage","hop_limit","visit_limit"]},
+          "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]},
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {"type":"string","minLength":1,"maxLength":160},
+                "source_id": {"type":"string","minLength":1,"maxLength":160},
+                "kind": {"type":"string","minLength":1,"maxLength":160},
+                "name": {"type":"string","minLength":1},
+                "version": {"type":"string","minLength":1,"maxLength":160},
+                "excerpt": {"type":"string","minLength":1},
+                "locator": {"type":"string","minLength":1},
+                "match": {"type":"string","minLength":1,"maxLength":160},
+                "observed_at": {"type":"string","format":"date-time"},
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "resource_id": {"type":"string","minLength":1,"maxLength":160},
+                      "locator": {"type":"string","minLength":1},
+                      "version": {"type":"string","minLength":1,"maxLength":160},
+                      "excerpt": {"type":"string","minLength":1},
+                      "observed_at": {"type":"string","format":"date-time"},
+                      "source_id": {"type":"string","minLength":1,"maxLength":160}
+                    },
+                    "required": ["resource_id","locator","version"]
+                  },
+                  "minItems": 0,
+                  "maxItems": 100
+                }
+              },
+              "required": ["id","source_id","kind","name","version"]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {"type":"string","minLength":1,"maxLength":160},
+                "from_id": {"type":"string","minLength":1,"maxLength":160},
+                "to_id": {"type":"string","minLength":1,"maxLength":160},
+                "relation": {"type":"string","minLength":1,"maxLength":160},
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "resource_id": {"type":"string","minLength":1,"maxLength":160},
+                      "locator": {"type":"string","minLength":1},
+                      "version": {"type":"string","minLength":1,"maxLength":160},
+                      "excerpt": {"type":"string","minLength":1},
+                      "observed_at": {"type":"string","format":"date-time"},
+                      "source_id": {"type":"string","minLength":1,"maxLength":160}
+                    },
+                    "required": ["resource_id","locator","version"]
+                  },
+                  "minItems": 1,
+                  "maxItems": 100
+                },
+                "method": {"type":"string","minLength":1,"maxLength":160},
+                "confidence": {"type":"number","minimum":0,"maximum":1}
+              },
+              "required": ["id","from_id","to_id","relation","evidence"]
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "path": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":7}
+        },
+        "required": ["snapshot_id","warnings","truncated","stop_reason","next_cursor","nodes","edges"]
+      },
+      "annotations": {"readOnlyHint":true,"destructiveHint":false}
+    },
+    {
+      "name": "lake_impact",
+      "description": "Truy vết tác động có căn cứ.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "max_tokens": {"type":"integer","minimum":1,"maximum":8000},
+          "direction": {"type":"string","enum":["in","out","both"]},
+          "relations": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":100},
+          "depth": {"type":"integer","minimum":1,"maximum":3},
+          "limit_nodes": {"type":"integer","minimum":1,"maximum":100},
+          "limit_edges": {"type":"integer","minimum":1,"maximum":200},
+          "cursor": {"type":"string","minLength":1,"maxLength":160},
+          "resource_id": {"type":"string","minLength":1,"maxLength":160},
+          "change_type": {"type":"string","minLength":1,"maxLength":160}
+        },
+        "required": ["snapshot_id","resource_id","change_type"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "code": {"type":"string","minLength":1,"maxLength":160},
+                "source_id": {"type":"string","minLength":1,"maxLength":160},
+                "message": {"type":"string","minLength":1}
+              },
+              "required": ["code"]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "truncated": {"type":"boolean"},
+          "stop_reason": {"type":"string","enum":["complete","depth","node_limit","edge_limit","time_limit","token_limit","partial_coverage","hop_limit","visit_limit"]},
+          "next_cursor": {"anyOf":[{"type":"string","minLength":1},{"type":"null"}]},
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {"type":"string","minLength":1,"maxLength":160},
+                "source_id": {"type":"string","minLength":1,"maxLength":160},
+                "kind": {"type":"string","minLength":1,"maxLength":160},
+                "name": {"type":"string","minLength":1},
+                "version": {"type":"string","minLength":1,"maxLength":160},
+                "excerpt": {"type":"string","minLength":1},
+                "locator": {"type":"string","minLength":1},
+                "match": {"type":"string","minLength":1,"maxLength":160},
+                "observed_at": {"type":"string","format":"date-time"},
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "resource_id": {"type":"string","minLength":1,"maxLength":160},
+                      "locator": {"type":"string","minLength":1},
+                      "version": {"type":"string","minLength":1,"maxLength":160},
+                      "excerpt": {"type":"string","minLength":1},
+                      "observed_at": {"type":"string","format":"date-time"},
+                      "source_id": {"type":"string","minLength":1,"maxLength":160}
+                    },
+                    "required": ["resource_id","locator","version"]
+                  },
+                  "minItems": 0,
+                  "maxItems": 100
+                }
+              },
+              "required": ["id","source_id","kind","name","version"]
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {"type":"string","minLength":1,"maxLength":160},
+                "from_id": {"type":"string","minLength":1,"maxLength":160},
+                "to_id": {"type":"string","minLength":1,"maxLength":160},
+                "relation": {"type":"string","minLength":1,"maxLength":160},
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "resource_id": {"type":"string","minLength":1,"maxLength":160},
+                      "locator": {"type":"string","minLength":1},
+                      "version": {"type":"string","minLength":1,"maxLength":160},
+                      "excerpt": {"type":"string","minLength":1},
+                      "observed_at": {"type":"string","format":"date-time"},
+                      "source_id": {"type":"string","minLength":1,"maxLength":160}
+                    },
+                    "required": ["resource_id","locator","version"]
+                  },
+                  "minItems": 1,
+                  "maxItems": 100
+                },
+                "method": {"type":"string","minLength":1,"maxLength":160},
+                "confidence": {"type":"number","minimum":0,"maximum":1}
+              },
+              "required": ["id","from_id","to_id","relation","evidence"]
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "path": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":7}
+        },
+        "required": ["snapshot_id","warnings","truncated","stop_reason","next_cursor","nodes","edges"]
+      },
+      "annotations": {"readOnlyHint":true,"destructiveHint":false}
+    }
+  ]
+}

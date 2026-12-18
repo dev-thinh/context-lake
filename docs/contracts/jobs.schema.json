@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:context-lake:contracts:jobs:1",
+  "title": "Universal Context Lake — công việc nội bộ v1",
+  "description": "Thông điệp bất biến của outbox. Đọc trạng thái, lease, quyền và cursor từ DB khi nhận việc.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "job_id", "tenant_id", "operation_id", "job_kind", "dedupe_key", "payload"],
+  "properties": {
+    "schema_version": {"const": "1"},
+    "job_id": {"$ref": "#/$defs/id"},
+    "tenant_id": {"$ref": "#/$defs/id"},
+    "operation_id": {"$ref": "#/$defs/id"},
+    "job_kind": {"enum": ["discover", "sync", "refresh", "ingest_document", "enrich"]},
+    "dedupe_key": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "payload": {"type": "object"}
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "job_kind": {"const": "discover"},
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connection_id", "config_version", "discovery_id"],
+          "properties": {
+            "connection_id": {"$ref": "#/$defs/id"},
+            "config_version": {"$ref": "#/$defs/positive"},
+            "discovery_id": {"$ref": "#/$defs/id"}
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "job_kind": {"const": "sync"},
+        "payload": {
+          "type": "object",
+          "allOf": [{"$ref": "#/$defs/run"}],
+          "required": ["mode"],
+          "properties": {"mode": {"enum": ["initial", "delta", "full", "reconcile"]}},
+          "unevaluatedProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "job_kind": {"const": "refresh"},
+        "payload": {
+          "type": "object",
+          "allOf": [{"$ref": "#/$defs/run"}],
+          "required": ["resource_ids"],
+          "properties": {
+            "resource_ids": {
+              "type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": true,
+              "items": {"$ref": "#/$defs/id"}
+            }
+          },
+          "unevaluatedProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "job_kind": {"const": "ingest_document"},
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source_id", "epoch", "document_id", "upload_id", "expected_version"],
+          "properties": {
+            "source_id": {"$ref": "#/$defs/id"},
+            "epoch": {"$ref": "#/$defs/positive"},
+            "document_id": {"$ref": "#/$defs/id"},
+            "upload_id": {"$ref": "#/$defs/id"},
+            "expected_version": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/id"}]}
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "job_kind": {"const": "enrich"},
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source_id", "epoch", "published_revision", "manifest_id", "profile_id"],
+          "properties": {
+            "source_id": {"$ref": "#/$defs/id"},
+            "epoch": {"$ref": "#/$defs/positive"},
+            "published_revision": {"$ref": "#/$defs/positive"},
+            "manifest_id": {"$ref": "#/$defs/id"},
+            "profile_id": {"$ref": "#/$defs/id"}
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"},
+    "positive": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+    "run": {
+      "type": "object",
+      "required": ["source_id", "epoch", "connection_id", "config_version", "run_id", "partition", "filter_version", "requested_seq"],
+      "properties": {
+        "source_id": {"$ref": "#/$defs/id"},
+        "epoch": {"$ref": "#/$defs/positive"},
+        "connection_id": {"$ref": "#/$defs/id"},
+        "config_version": {"$ref": "#/$defs/positive"},
+        "run_id": {"$ref": "#/$defs/id"},
+        "partition": {"$ref": "#/$defs/id"},
+        "filter_version": {"$ref": "#/$defs/positive"},
+        "requested_seq": {"type": "string", "pattern": "^(0|[1-9][0-9]{0,18})$"}
+      }
+    }
+  }
+}
