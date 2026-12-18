@@ -54,7 +54,9 @@ export function documentItems(sections: Section[], old: string[], owner: string,
     (change): Item => ({
       change,
       policy: { state: 'verified', validUntil, readers: { [owner]: Object.keys(fields) } },
-      edges: byId.get(change.key.externalId)?.links.map((edge) => ({ ...edge, field: 'links' })),
+      edges: byId
+        .get(change.key.externalId)
+        ?.links.map((edge) => ({ ...edge, field: edge.field ?? 'links' })),
     }),
   )
 }

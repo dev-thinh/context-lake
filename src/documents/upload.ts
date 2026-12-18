@@ -226,8 +226,8 @@ async function commitJob(db: Sql, j: Job, root: string) {
     publicationStore(db, root),
   )
   await db.query(
-    'update lake.documents set source_id=$2,revision=$3,bytes=$4,title=$5 where document_id=$1',
-    [doc, sourceId, revision, j.bytes, j.title],
+    'update lake.documents set source_id=$2,revision=$3,bytes=$4,title=$5,filename=$6 where document_id=$1',
+    [doc, sourceId, revision, j.bytes, j.title, j.filename.normalize('NFC')],
   )
   if (j.deleting) await db.query("update lake.sources set status='retired' where source_id=$1", [sourceId])
 }

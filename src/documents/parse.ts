@@ -17,7 +17,7 @@ export function extension(name: string) {
     throw Error('invalid_name')
   return name.split('.').at(-1)!.toLowerCase()
 }
-export type Edge = { target: string; relation: string; locator: string }
+export type Edge = { field?: string; target: string; relation: string; locator: string }
 export type Section = {
   id: string
   body: string
@@ -78,6 +78,40 @@ function parse(bytes: Uint8Array, name: string) {
       block.push(line)
     }
     flush()
+    if (ext === 'md') {
+      let fence = ''
+      for (const section of result) {
+        for (const [offset, value] of section.body.split('\n').entries()) {
+          const mark = /^\s*(```+|~~~+)/.exec(value)?.[1]
+          if (mark) {
+            if (!fence) fence = mark
+            else if (mark.startsWith(fence)) fence = ''
+            continue
+          }
+          if (fence) continue
+          const line = value.replace(/`[^`]*`/g, (s) => ' '.repeat(s.length))
+          for (const match of line.matchAll(/(?<![!\\])\[[^\]\n]{0,512}\]\(([^\s()]{1,512})\)/g)) {
+            let target = match[1]
+            if (!target.startsWith('lake://')) {
+              try {
+                target = decodeURIComponent(target).replace(/^\.\//, '').normalize('NFC')
+              } catch {
+                continue
+              }
+              if (!/^[^:#?%/\\\x00-\x1f]{1,150}\.(md|txt|json)$/i.test(target) || target.includes('..'))
+                continue
+            }
+            if (section.links.length >= 500) throw Error()
+            section.links.push({
+              field: 'body',
+              target,
+              relation: 'references',
+              locator: 'document/' + section.id + '#L' + (section.line + offset) + ':' + (match.index + 1),
+            })
+          }
+        }
+      }
+    }
   } else {
     const data = JSON.parse(text)
     let count = 0

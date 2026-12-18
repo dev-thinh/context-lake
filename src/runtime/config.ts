@@ -15,8 +15,9 @@ export async function ready(db: Sql, root: string, role: 'lake_control' | 'lake_
     and not exists(select from pg_roles r where r.rolname<>$1::name and
       (r.rolsuper or r.rolbypassrls or r.rolcreaterole or r.rolname in ('lake_control','lake_worker','lake_reader'))
       and pg_has_role(session_user,r.oid,'MEMBER'))
+    and exists(select from pg_attribute a join pg_class c on c.oid=a.attrelid where c.relnamespace='lake'::regnamespace and c.relname='graph_versions' and attname='code_fields' and not attisdropped)
     and not pg_is_in_recovery() and not exists(select from pg_class where relnamespace='lake'::regnamespace and relowner=pg_roles.oid)
-    and (select count(*) from pg_class where relnamespace='lake'::regnamespace and relname in ('audit','resources','field_objects','revision_acl','streams','sync_parts','reservations','probes','documents','uploads','heads','outbox','object_gc','remote_objects') and relforcerowsecurity and relrowsecurity)=14`,
+    and (select count(*) from pg_class where relnamespace='lake'::regnamespace and relname in ('audit','resources','field_objects','revision_acl','streams','sync_parts','reservations','probes','documents','uploads','heads','outbox','object_gc','remote_objects','graph_versions','graph_terms','graph_refs','graph_mappings') and relforcerowsecurity and relrowsecurity)=18`,
     [role],
   )
   if (rows.length !== 1) throw Error('not_ready')

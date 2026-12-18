@@ -1,3 +1,4 @@
+import { indexVersion } from '../graph/publish.ts'
 import type { Sql } from '../db/transaction.ts'
 import type { Change } from '../resources/normalize.ts'
 import { appendVersion } from '../resources/versions.ts'
@@ -53,6 +54,13 @@ export async function publish(
     links = []
   for (const { change, policy, edges } of items) {
     const v = await appendVersion(db, s, rev, change, policy, store)
+    await indexVersion(
+      db,
+      v,
+      change.op === 'upsert' && policy?.state === 'verified'
+        ? { ...change.key, fields: change.fields, locator: change.proof.locator, readers: policy.readers }
+        : undefined,
+    )
     manifest.push({
       resource: v.resourceId,
       version: v.versionId,
