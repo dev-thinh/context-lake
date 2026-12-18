@@ -10,12 +10,15 @@
     "api": "node src/runtime/api.ts",
     "worker": "node src/runtime/worker.ts",
     "graph": "node scripts/graph.ts",
+    "graph:dev": "node scripts/check-pdi.ts DEV --graph",
     "bootstrap": "node scripts/bootstrap.ts",
     "verify:runtime": "node scripts/verify-runtime.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:init": "node scripts/init-db.ts",
-    "regression": "node tests/graph.test.cjs && node tests/docs.test.cjs && node tests/explorer.test.cjs && python3 tests/contracts_test.py"
+    "regression": "node tests/graph.test.cjs && node tests/docs.test.cjs && node tests/explorer.test.cjs && python3 tests/contracts_test.py",
+    "test:pdi": "node scripts/check-pdi.ts",
+    "test:servicenow": "node --env-file-if-exists=.env.servicenow scripts/test-servicenow.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1193.0",

@@ -2,7 +2,7 @@
 
 [Lộ trình P3](P3.md) · [Chuẩn bị PostgreSQL và vai trò](P1-run.md) · [Quản trị kết nối](P2-run.md)
 
-Đã chạy được luồng File từ HTTP đến tìm kiếm. Luồng ServiceNow đã chạy qua adapter và worker với phản hồi mô phỏng. **G3 còn mở** vì chưa có instance thử được cấp, bằng chứng đồng bộ thật và xác nhận của chủ nguồn cùng QA. Graph Explorer vẫn chỉ đọc file trong trình duyệt. P3 ghi các cạnh do nguồn khai báo và công việc chờ P4 xử lý.
+Đã chạy được luồng File từ HTTP đến tìm kiếm. Luồng ServiceNow đã chạy qua adapter và worker với phản hồi mô phỏng. Đã thử đọc metadata qua GET trên PDI trong phạm vi incident. **G3 còn mở** vì còn thiếu kiểm chứng đầy đủ trên hai instance, bằng chứng thay đổi thực và xác nhận của chủ nguồn cùng QA. Graph Explorer vẫn chỉ đọc file trong trình duyệt. P3 ghi các cạnh do nguồn khai báo và gọi [bộ ghi P4](P4-run.md) khi publish.
 
 ## Chạy File độc lập
 
@@ -67,3 +67,17 @@ Tài liệu đã xóa mặc định còn giữ blob. Sau khi xác minh hết rà
 - Chạy `pnpm verify:runtime` trên lake_test dùng một lần. Hai lượt tải đồng thời 6 MiB với hạn mức 10 MiB chỉ nhận một, chủ file tìm được nội dung sau publish.
 - Khi được cấp instance, đặt SERVICENOW_TEST_MANIFEST trỏ tới manifest thử đã duyệt rồi chạy `pnpm exec vitest run tests/integration/servicenow.test.ts`. Nếu thiếu biến, ca này bị bỏ qua. Bài thử chỉ kiểm tra probe và discovery, ghi tên bảng vào artifacts/p3/canaries.json.
 - Để đóng G3, chạy đồng bộ thật, đối chiếu quyền trường và nhật ký chỉ đọc, sửa metadata thử, kiểm tra delta, thu hồi quyền, đối soát xóa và cách ly hai instance theo [P3-07 và G3](P3.md). Lưu bằng chứng đã lọc trong artifacts/p3 và lấy xác nhận của QA cùng chủ nguồn.
+
+## Kiểm tra giới hạn trên PDI bằng tài khoản tạm
+
+Lệnh `pnpm test:pdi` đọc sáu biến PDI_DEV_* và PDI_TEST_* theo [.env.example](../../.env.example) từ file `.env` tại gốc repo hoặc môi trường tiến trình. Đặt quyền 0600 cho file và dùng dấu nháy quanh mật khẩu. ORIGIN là HTTPS của PDI dạng dev12345.service-now.com. Có thể kiểm tra riêng một instance bằng `pnpm test:pdi DEV` hoặc `pnpm test:pdi TEST`. Chỉ dùng tài khoản đã được chủ nguồn cho phép. Xóa sáu biến sau khi thử. API và worker triển khai vẫn dùng cấu hình OAuth và secret_ref riêng.
+
+Lệnh chỉ gửi GET qua HTTPS với Basic Auth tới Table API. Phạm vi gồm sys_db_object của incident, sys_dictionary của priority trên incident hoặc task và sys_script có collection là incident. Chỉ lấy ID, thời điểm cập nhật và các trường tên, nhãn, element hoặc collection tương ứng. Không lấy ticket hay nội dung script. Mỗi bảng quét hai thứ tự cho lần đầu và delta. Giới hạn mỗi instance là 60 request, 8 MiB và 90 giây. Nếu nhận 401, lệnh dừng instance đó. Xác minh cấu hình đăng nhập và quyền dùng Basic Auth trước khi chạy lại.
+
+Bản sao nằm trong PGlite ở RAM. Lệnh kiểm tra publish, replay, tìm kiếm, quan hệ applies_to, cách ly nguồn và rút grant trên bản sao. Chỉ lưu số đếm và mã lỗi tại artifacts/p3/pdi*.json. Không nối mẫu giới hạn với checkpoint của worker đang chạy. Delta rỗng không chứng minh đã xử lý một thay đổi. Dùng fixture cho các ca cần sửa hoặc xóa dữ liệu khi chỉ được đọc PDI.
+
+Có thể chạy canary OAuth bằng `pnpm test:servicenow` với SERVICENOW_TEST_MANIFEST trong môi trường hoặc file `.env.servicenow`. Lệnh yêu cầu manifest và không tự chuyển sang tài khoản PDI. Cổng G3 còn cần bằng chứng chạy worker trên phạm vi được phê duyệt, đối chiếu thay đổi thực, quyền, xóa và phê duyệt độc lập.
+
+### Mở đồ thị DEV trên trình duyệt
+
+Chạy `pnpm graph:dev` với ba biến PDI_DEV_* rồi mở `.local-graphs/DEV.html`. Lệnh đọc lại metadata bằng GET và xuất bản chụp tĩnh sau khi kiểm tra quyền. Có thể nhập `.local-graphs/DEV.json` vào Graph Explorer. Hai file chứa tên bảng, trường và Business Rule nội bộ, không chứa mật khẩu, sys_id hoặc mã script. Git bỏ qua thư mục này. Bản chụp không tự cập nhật khi quyền hay dữ liệu thay đổi. Xóa file khi dùng xong.
