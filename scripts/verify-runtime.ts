@@ -108,6 +108,8 @@ try {
     'memberships',
     'outbox',
     'heads',
+    'graph_mappings',
+    'graph_versions',
     'declarations',
     'lexemes',
     'aliases',

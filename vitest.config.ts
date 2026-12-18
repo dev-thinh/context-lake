@@ -20,6 +20,14 @@ const evidence: Reporter = {
         JSON.stringify({ reason, errors: errors.length, files: sync }, null, 2) + '\n',
       )
     }
+    const graph = files.filter((f) => f.file.includes('tests/p4/'))
+    if (graph.length) {
+      await mkdir('artifacts/p4', { recursive: true })
+      await writeFile(
+        'artifacts/p4/results.json',
+        JSON.stringify({ reason, errors: errors.length, files: graph }, null, 2) + '\n',
+      )
+    }
     const publication = files.filter((f) => f.file.includes('tests/p3/'))
     if (publication.length) {
       await mkdir('artifacts/p3', { recursive: true })

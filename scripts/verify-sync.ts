@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { strict as assert } from 'node:assert'
@@ -63,6 +64,27 @@ export async function verifySync(tenantId: string, actorId: string, token: strin
     }
     assert.equal((await request('/v1/documents/' + document_id + '/search?q=needle')).items.length, 24)
     console.log('PASS P3 concurrent 6 MiB uploads and private search')
+    const runGraph = (...args: string[]) =>
+      JSON.parse(
+        execFileSync(process.execPath, ['scripts/graph.ts', ...args], {
+          env: {
+            ...process.env,
+            TOKEN: token,
+            TENANT: tenantId,
+            DOCUMENT_ACTOR: JSON.stringify({ tenantId, actorId }),
+          },
+          encoding: 'utf8',
+        }),
+      )
+    const graph = runGraph('snapshot', document_id, '--personal')
+    assert.equal(graph.nodes.length, 25)
+    assert.equal(graph.edges.length, 24)
+    assert.equal(runGraph('snapshot', document_id).nodes.length, 0)
+    const doc = graph.nodes.find((n: { id: string }) => n.id === document_id)
+    assert.equal(runGraph('rebuild', doc.source, doc.epoch, doc.revision).indexed, 24)
+    assert.deepEqual(runGraph('snapshot', document_id, '--personal'), graph)
+    assert.equal(runGraph('path', document_id, document_id, graph.edges[0].to, '--personal').status, 'found')
+    console.log('PASS P4 private snapshot, graph rebuild and path')
     const { workspace_id } = await request('/workspaces', { name: 'Fixture' })
     const { connection_id } = await request('/connections', {
       provider: 'servicenow',
