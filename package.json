@@ -11,6 +11,8 @@
     "worker": "node src/runtime/worker.ts",
     "graph": "node scripts/graph.ts",
     "graph:dev": "node scripts/check-pdi.ts DEV --graph",
+    "itsm:db": "bash scripts/itsm-db.sh",
+    "itsm": "node scripts/itsm.ts",
     "bootstrap": "node scripts/bootstrap.ts",
     "verify:runtime": "node scripts/verify-runtime.ts",
     "typecheck": "tsc --noEmit",

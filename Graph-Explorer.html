@@ -834,7 +834,7 @@ if(typeof module!=='undefined')module.exports=LakeGraph
       <script>'use strict';
 const $ = (id) => document.getElementById(id);
 const G = LakeGraph,
-   lookup = (id) => G.nodes.find((n) => n.id === id); 
+   lookup = (id) => snapshotView?.index.get(id) ?? G.nodes.find((n) => n.id === id);
 const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
 const fresh = () => ({links:[],notes:{},stars:[],pos:{}})
 let inputs=[], source='', missing=0, loading=false
@@ -900,8 +900,9 @@ function toast(s) {
    timer = setTimeout(() => ($('toast').hidden = true), 2400);
 }
 
+let snapshotView = null;
 const pos = (n) => state.pos[n.id] || n;
-function view() {
+function view(full = false) {
    const v = G.slice(
       [...chosen],
       [
@@ -913,6 +914,7 @@ function view() {
       v.nodes=v.nodes.filter(allowed)
       v.edges=v.edges.filter(e=>allowed(lookup(e.a))&&allowed(lookup(e.b)))
    }
+   if (snapshotView) return snapshotView.layout(v, full);
    if (focus && selected) {
       const ids = new Set([selected]);
       for (const e of v.edges)
@@ -931,7 +933,7 @@ function fit() {
    $('empty').hidden=!blank
    $('export').disabled=!view().nodes.length
    $('import').hidden=blank
-   const points = view().nodes.map(pos);
+   const points = (snapshotView && path.length ? path.map(lookup) : view().nodes).map(pos);
    if (!points.length) return draw();
    const xs = points.map((p) => p.x),
       ys = points.map((p) => p.y),
@@ -940,7 +942,7 @@ function fit() {
       t = Math.min(...ys),
       b = Math.max(...ys);
    scale = Math.max(
-      0.06,
+      snapshotView ? 0.001 : 0.06,
       Math.min(
          1.5,
          (map.clientWidth - 32) / (r - l + 168),
@@ -952,11 +954,11 @@ function fit() {
    draw();
 }
 function zoom(f, cx = map.clientWidth / 2, cy = map.clientHeight / 2) {
-   const next = Math.min(3, Math.max(0.06, scale * f));
+   const next = Math.min(3, Math.max(snapshotView ? 0.001 : 0.06, scale * f));
    x = cx + ((x - cx) * next) / scale;
    y = cy + ((y - cy) * next) / scale;
    scale = next;
-   draw();
+   if (snapshotView) snapshotView.camera(); else draw();
 }
 function draw() {
    const v = view(),
@@ -974,6 +976,7 @@ function draw() {
    $('notice').textContent = path.length
       ? 'Đường nối hai chiều · ' + (path.length - 1) + ' bước   ×'
       : 'Không có nút · Hiện tất cả';
+   if (snapshotView) return snapshotView.render(v);
    const scene = $('scene');
    scene.setAttribute('transform', `translate(${x} ${y}) scale(${scale})`);
    scene.innerHTML =
@@ -1067,7 +1070,8 @@ function select(id, reveal = true) {
    }
    showInspector();
    inspect();
-   if (reveal || focus) fit();
+   if (snapshotView && reveal) snapshotView.center(id);
+   else if (reveal || focus) fit();
    else draw();
 }
 function inspect() {
@@ -1096,7 +1100,7 @@ function inspect() {
       $('info').innerHTML = '<p>Chọn một nút trên đồ thị.</p>';
       return;
    }
-   const links = view().edges.filter(
+   const links = view(true).edges.filter(
       (e) => e.a === selected || e.b === selected,
    );
    $('info').innerHTML =
@@ -1120,7 +1124,7 @@ function inspect() {
    $('link').onclick = () => choose(true);
 }
 function choose(link) {
-   const candidates = view().nodes.filter(
+   const candidates = view(true).nodes.filter(
       (n) =>
          n.id !== selected && (!link || G.connect(selected, n.id, state.links)),
    );
@@ -1142,10 +1146,11 @@ function choose(link) {
          if (link) {
             state.links.push(G.connect(selected, id, state.links));
             mine = true;
+            snapshotView?.showLink(id);
             renderFilters();
             inspect();
          } else {
-            path = G.route(selected, id, view().edges);
+            path = G.route(selected, id, view(true).edges);
             if (!path.length) toast('Không có đường trong bộ lọc hiện tại');
          }
          if (innerWidth <= 760) inspector.hidden = true;
@@ -1175,7 +1180,7 @@ $('types').onchange = (e) => {
    else facts = t.checked;
    refresh();
 };
-$('all').onclick = () => {source='';
+$('all').onclick = () => {source='';snapshotView?.reset();
    chosen = new Set(Object.keys(kinds));
    focus = false;
    mine = facts = soft = true;
@@ -1184,7 +1189,7 @@ $('all').onclick = () => {source='';
 $('notice').onclick = () => {
    if (path.length) {
       path = [];
-      draw();
+      fit();
    } else $('all').click();
 };
 $('focus').onclick = () => {
@@ -1277,6 +1282,7 @@ map.onpointermove = (e) => {
    else {
       x = drag.origin.x + dx;
       y = drag.origin.y + dy;
+      if (snapshotView) return snapshotView.camera();
    }
    draw();
 };
@@ -1320,7 +1326,7 @@ $('help').onclick = () => {
    $('clear').onclick = () => {
       if (loading)return;
       if (confirm('Xóa toàn bộ tệp và ghi chú khỏi phiên này?')) {
-         state=fresh(); inputs=[]; source=''; missing=0; G.load([]); selected=undefined; $('query').value=''; $('matches').innerHTML=''
+         snapshotView?.clear(); snapshotView=null; state=fresh(); inputs=[]; source=''; missing=0; G.load([]); selected=undefined; $('query').value=''; $('matches').innerHTML=''
          refresh();
       }
    };
@@ -1340,7 +1346,7 @@ document.onkeydown = (e) => {
       path = [];
       if (innerWidth <= 1100) filters.hidden = true;
       if (innerWidth <= 760) inspector.hidden = true;
-      draw();
+      fit();
    }
 };
 async function ingest(list){
@@ -1353,6 +1359,7 @@ async function ingest(list){
   const batch=[...inputs,...incoming]
   if($('modal').open)$('modal').close()
   missing=G.load(batch)
+  snapshotView?.append()
   inputs=batch
   $('query').value='';$('matches').innerHTML=''
   chosen=new Set(Object.keys(kinds));source='';focus=false;facts=true

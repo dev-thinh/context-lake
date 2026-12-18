@@ -1,0 +1,95 @@
+<!doctype html><html lang="vi">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>ITSM · ServiceNow DEV</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142d36;background:#f1f5f6;font:14px/1.45 system-ui,sans-serif;--green:#006c59;--line:#dae4e6}
+header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{background:#0f3038;color:white;padding:18px 4vw}header b{font-size:19px}header small{color:#bed6d7;margin-left:auto}
+main{max-width:1550px;margin:auto;padding:24px 4vw}button,select,input{font:inherit;border-radius:8px;border:1px solid var(--line);color:inherit;background:white;padding:9px 12px;max-width:100%}button{cursor:pointer;text-align:left}button:hover,button:focus-visible{border-color:#269181;background:#e0f4ef}button:disabled{opacity:.5;cursor:default}
+nav{gap:6px;margin:18px 0}nav button{font:13px monospace}nav .on,#current{background:var(--green);color:white;border-color:var(--green)}
+#layout{display:grid;grid-template-columns:minmax(245px,25%) minmax(0,1fr);gap:20px}aside,article{background:white;border-radius:14px;border:1px solid var(--line);padding:18px;min-width:0}aside input,aside select{width:100%;margin-bottom:8px}small,.muted{color:#526e79;font-size:12px}#list{overflow:auto;max-height:61vh}#list button,.lane button{display:block;width:100%;margin:6px 0;overflow-wrap:anywhere}#list button{border:0;border-bottom:1px solid var(--line);border-radius:0}
+h1{font:600 25px/1.3 system-ui;overflow-wrap:anywhere;margin:8px 0}h2{font-size:13px;margin:0 0 8px;letter-spacing:.02em}#network{display:grid;grid-template-columns:1fr minmax(110px,22%) 1fr;gap:15px;margin:18px 0 0;align-items:start}.lane{min-width:0}.items{overflow:auto;max-height:53vh;padding-right:4px}.lane b{display:block;font-size:13px}.rel{color:var(--green);font:12px monospace}.lane:last-child .rel{color:#5550ab}
+#current{align-self:center;border-radius:10px;text-align:center;padding:18px 8px;overflow-wrap:anywhere;font-weight:600;position:relative}#current:before,#current:after{content:'→';position:absolute;top:calc(50% - 10px);color:#007262}#current:before{left:-15px}#current:after{right:-15px}
+#stats{font-size:16px;font-weight:600}#detail{background:#eef7f4;border-radius:8px;padding:10px;margin-top:14px;color:#21574c;font-size:13px}footer{margin:14px 0;color:#536d77;font-size:12px}#back{margin-left:auto}
+@media(max-width:830px){#layout{display:flex;flex-direction:column}#list{max-height:145px}#network{display:flex;flex-direction:column}.lane,#current{width:100%}#current{order:-1}#current:before,#current:after{content:''}.items{max-height:300px}}
+</style>
+<header><b>Context Lake</b> / ITSM · DEV <small id="stamp"></small></header>
+<main><div id="stats"></div><nav id="tables"></nav>
+<div id="layout"><aside>
+<h2>Tìm trong toàn bộ DEV</h2><input type="search" placeholder="Tên bảng, field, rule…" aria-label="Tìm kiếm" id="find">
+<select id="kind" aria-label="Loại"><option value="">Tất cả loại</option></select>
+<select id="status" aria-label="Trạng thái"><option value="">Mọi trạng thái</option><option value="true">Đang bật</option><option value="false">Đã tắt</option></select>
+<small id="count"></small><div id="list"></div></aside>
+<article><div class="row"><small id="category"></small><button id="back">← Quay lại</button></div>
+<h1 id="name"></h1><div class="row"><select id="relation" aria-label="Quan hệ"></select><input type="search" id="neighbor" placeholder="Lọc các nút liên quan…" aria-label="Lọc liên kết"></div>
+<div id="network"><div class="lane"><h2 id="incoming"></h2><div class="items" id="left"></div></div><div id="current"></div><div class="lane"><h2 id="outgoing"></h2><div class="items" id="right"></div></div></div>
+<div id="detail"></div></article></div>
+<footer>Chọn một nút để đi theo quan hệ. Bên trái là các nút trỏ tới nút đang chọn, bên phải là đích mà nó trỏ tới. Quan hệ từ mã nguồn là kết quả phân tích tĩnh. Bản chụp nội bộ không tự cập nhật quyền.</footer></main>
+<script id="data" type="application/json">__LAKE_DATA__</script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const {nodes,edges,stamp}=JSON.parse($('data').textContent)
+const text=(id,s)=>$(id).textContent=s
+const byId=new Map(nodes.map(n=>[n.id,n]))
+const title=k=>k.replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase())
+const state=n=>n.active===true?' · Bật':n.active===false?' · Tắt':''
+const tables=nodes.filter(n=>n.kind==='table')
+let selected,trail=[]
+function tag(parent,type,s,cls=''){const e=document.createElement(type);e.textContent=s;e.className=cls;parent.append(e);return e}
+function button(parent,n){const b=tag(parent,'button','');b.onclick=()=>openNode(n.id);return b}
+function option(parent,val,s){const e=tag(parent,'option',s);e.value=val}
+function search(){
+ const q=$('find').value.trim().toLowerCase(),kind=$('kind').value,status=$('status').value
+ const results=nodes.filter(n=>(!kind||kind===n.kind)&&(!status||String(n.active)===status)&&n.label.toLowerCase().includes(q))
+ text('count',results.length+' kết quả');text('list','')
+ let shown=0
+ function more(){
+   for(const n of results.slice(shown,shown+80)){
+     const b=button($('list'),n);tag(b,'small',title(n.kind)+state(n));tag(b,'div',n.label)
+   }
+   shown+=80
+   if(shown<results.length){const next=tag($('list'),'button','Xem thêm');next.onclick=()=>{next.remove();more()}}
+ }
+ more()
+}
+function draw(){
+ const q=$('neighbor').value.trim().toLowerCase(),r=$('relation').value
+ for(const incoming of [true,false]){
+   const target=$(incoming?'left':'right');target.textContent=''
+   const links=edges.filter(e=>e[incoming?'to':'from']===selected&&(!r||e.relation===r))
+   let count=0
+   for(const e of links){
+     const n=byId.get(e[incoming?'from':'to'])
+     if(!n.label.toLowerCase().includes(q))continue
+     count++
+     const b=button(target,n)
+     tag(b,'span',e.relation+' →','rel')
+     tag(b,'b',n.label);tag(b,'small',title(n.kind)+state(n))
+     if(e.at)tag(b,'div',e.at+(e.inherited?' · kế thừa':''),'muted')
+   }
+   text(incoming?'incoming':'outgoing',(incoming?'Đi vào · ':'Đi ra · ')+count)
+   if(!count)tag(target,'small','Không có liên kết phù hợp')
+ }
+}
+function openNode(id,remember=true){
+ if(remember&&selected!==undefined&&id!==selected)trail.push(selected)
+ selected=id;const n=byId.get(id)
+ $('back').disabled=!trail.length
+ for(const b of $('tables').children)b.classList.toggle('on',b.textContent===n.label&&n.kind==='table')
+ text('category',title(n.kind)+state(n));text('name',n.label);text('current',n.label)
+ text('relation','');option($('relation'),'','Mọi quan hệ')
+ const links=edges.filter(e=>e.to===id||e.from===id)
+ for(const r of [...new Set(links.map(e=>e.relation))].sort())option($('relation'),r,r+' · '+links.filter(e=>e.relation===r).length)
+ $('neighbor').value=''
+ text('detail',n.gaps?'Có '+n.gaps+' vị trí chưa phân giải được trong phạm vi này.':'Chỉ hiển thị các quan hệ có bằng chứng trong phạm vi đã đồng bộ.')
+ draw()
+}
+text('stamp',stamp);text('stats',tables.length+' bảng ITSM   ·   '+nodes.length+' nút   ·   '+edges.length+' cạnh')
+for(const n of tables)button($('tables'),n).textContent=n.label
+for(const k of [...new Set(nodes.map(n=>n.kind))].sort())option($('kind'),k,title(k)+' · '+nodes.filter(n=>n.kind===k).length)
+$('find').oninput=$('kind').onchange=$('status').onchange=search
+$('relation').onchange=$('neighbor').oninput=draw
+$('back').onclick=()=>{if(trail.length)openNode(trail.pop(),false)}
+search();openNode((tables.find(t=>t.label==='incident')||nodes[0]).id)
+</script></html>
