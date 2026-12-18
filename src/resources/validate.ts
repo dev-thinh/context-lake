@@ -1,13 +1,16 @@
+import type { StoragePolicy } from '../storage/policy.js'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import type { Row } from '../sources/contract.js'
 
-export type Field = Readonly<{
-  type: 'text' | 'code' | 'id' | 'timestamp' | 'boolean' | 'number'
-  required?: boolean
-  alias?: boolean
-  link?: boolean
-  semantic?: boolean
-}>
+export type Field = Readonly<
+  StoragePolicy & {
+    type: 'text' | 'code' | 'id' | 'timestamp' | 'boolean' | 'number'
+    required?: boolean
+    alias?: boolean
+    link?: boolean
+    semantic?: boolean
+  }
+>
 export type Profile = Readonly<{
   kind: string
   partition: string
@@ -81,6 +84,7 @@ export function validateRow(input: unknown, p: Profile): input is Row {
   return Object.entries(input.fields).every(
     ([k, v]) =>
       Object.hasOwn(p.fields, k) &&
+      p.fields[k].storage !== 'exclude' &&
       !/^(?:tenant(_?id)?|owner(_?id)?|actor(_?id)?|grants?|acl|roles?|__proto__|constructor|prototype)$/i.test(
         k,
       ) &&

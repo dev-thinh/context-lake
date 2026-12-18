@@ -1,4 +1,4 @@
-name: Phase 1
+name: Foundation and Phase 1
 on: [push, pull_request]
 permissions:
   contents: read
@@ -33,11 +33,11 @@ jobs:
       - run: pnpm db:init && pnpm db:init
         env:
           DATABASE_MIGRATION_URL: postgres://postgres:${{ github.run_id }}-${{ github.run_attempt }}-fixture@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lake_test
-      - run: pnpm exec vitest run tests/p0 tests/p1
+      - run: pnpm verify:runtime && pnpm exec vitest run tests/p0 tests/p1
         env:
           TEST_DATABASE_URL: postgres://postgres:${{ github.run_id }}-${{ github.run_attempt }}-fixture@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lake_test
       - uses: actions/upload-artifact@v4
         with:
           name: p1-${{ github.sha }}
-          path: artifacts/p1/
+          path: artifacts/
           if-no-files-found: error

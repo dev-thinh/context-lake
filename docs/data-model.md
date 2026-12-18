@@ -138,3 +138,7 @@ Xem [quy trình nhập](ingestion.md), [quy tắc đọc](retrieval.md), [phân 
 **Ranh giới quyền.** Trong transaction mới, backend xác thực rồi đặt hai tham số bằng set_config('lake.tenant_id', $1, true) và set_config('lake.actor_id', $2, true). Không nhận giá trị này từ tham số tùy ý của client. Kết thúc transaction trước khi trả connection về pool. Chính sách RLS kiểm tra tenant và yêu cầu có actor, không xác thực người gọi có quyền tự đặt hai biến. Không cho người dùng chạy SQL bằng vai trò dịch vụ. Vai trò runtime không là owner, superuser hay BYPASSRLS. Ràng buộc cả SELECT và WITH CHECK trên từng bảng bổ sung. Áp kiểm tra grant, membership, quyền nguồn, ACL trường và nội dung lịch sử tại đường đọc được kiểm soát.
 
 Trước vận hành cần hoàn thiện bảng cấp quyền và policy, registry connector, upload, staging và inbox, collection, overlay, profile, ngân sách, audit, lưu giữ, vai trò và quyền SQL tối thiểu. DDL lưu tham chiếu lịch sử bằng FK, do đó cần thiết kế thu gọn chuỗi publication trước khi dọn. Kiểm thử trên PostgreSQL đích cả trường hợp hai publisher tranh cùng revision, thu hồi khi đang phân trang, lease hết hạn, FK chéo tenant, thiếu actor, pin rỗng, khoảng chồng và cạnh thiếu bằng chứng. Đo kế hoạch truy vấn và tải thực trước khi chọn chỉ mục bổ sung.
+
+## Lưu trữ trước P2
+
+resource_versions.attributes dùng dấu hiệu object cho field ngoài DB. field_objects gắn digest với phiên bản và field. Mốc ACL theo revision cho phép thay đổi quyền trong cùng phiên bản nội dung. Xem [phạm vi P1.5](phases/P1.5.md).

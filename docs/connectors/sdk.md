@@ -142,3 +142,7 @@ Outbox chỉ nhận envelope từ server. Consumer so tenant và operation với
 - Dùng đồng hồ và transport giả để buộc timeout, hủy giữa stream, ACL hết hạn, thiếu ID, đổi scope và lặp page. Kiểm tra worker dừng đúng trần và giữ checkpoint cũ. Cờ verify thiếu hàm read phải làm registry từ chối module.
 - So sánh trạng thái và bằng chứng sau chuỗi initial → delta → refresh → reconcile với full độc lập trên cùng tập bất biến. Phát lại từng trang, từng job và từng event hai lần. Kỳ vọng không tăng revision, bút toán hay liên kết lần hai.
 - Chạy cùng contract suite cho mọi provider mới với test riêng cho capability đã khai báo. Chưa đạt thì giữ tắt trong registry production. Git và wiki là phần mở rộng tương lai.
+
+## Chính sách field của core
+
+[Phạm vi P1.5](../phases/P1.5.md) dùng thuộc tính storage trong Field của profile nội bộ. Adapter không gửi chính sách trong Row. Mặc định auto theo số byte UTF-8 sau chuẩn hóa, tối đa 4096 byte hoặc maxInlineBytes nhỏ hơn. inline từ chối khi vượt ngưỡng. object lưu chuỗi ngoài DB. reference chỉ nhận ID tham chiếu đã kiểm chứng, không tự tải. exclude phải loại khỏi yêu cầu nguồn và từ chối hàng nếu vẫn nhận được. Alias phải nằm trong DB. Khi thay đổi profile lưu trữ, mở epoch mới.

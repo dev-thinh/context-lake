@@ -60,3 +60,23 @@ it('requires actor even when tenant is set', async () => {
   await q.query("select set_config('lake.actor_id','',true)")
   expect((await q.query('select * from lake.connections')).rows).toEqual([])
 })
+it('reuses one session for T1, T2 and missing context without updating foreign rows', async () => {
+  const q = db()
+  await seed(q)
+  await scope(q)
+  expect((await q.query('select from lake.connections')).rows).toHaveLength(1)
+  await scope(q, ids.t2, ids.d)
+  expect(
+    (
+      await q.query('update lake.tenants set authz_version=2 where tenant_id=$1 returning tenant_id', [
+        ids.t1,
+      ])
+    ).rows,
+  ).toEqual([])
+  await q.query("select set_config('lake.tenant_id','',true)")
+  expect((await q.query('select from lake.tenants')).rows).toEqual([])
+  await scope(q)
+  expect((await q.query('select authz_version::text as v from lake.tenants')).rows).toEqual([{ v: '1' }])
+  await scope(q, ids.t1, ids.a, 'lake_api')
+  await expect(q.query('select from lake.connections')).rejects.toMatchObject({ code: '42501' })
+})

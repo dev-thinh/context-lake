@@ -80,3 +80,7 @@ Với mọi ca cách ly, chạy **hai lần đối chứng** cho B trên cùng d
 **Tải thử đề xuất.** Tạo mẫu nhỏ 10.000 đoạn và mẫu lớn gấp mười, có node bậc cao và tenant ít hoạt động làm đối chứng. Thử 1, 10 rồi 50 người đọc đồng thời, 70% tìm kiếm, 20% inspect, 10% mở rộng graph. Đồng thời nhập file, đồng bộ metadata ServiceNow và thay quyền đọc trường script. Tách cache lạnh và nóng. Với mỗi cấu hình, khởi động 5 phút rồi đo 15 phút, lặp ba lần cùng tham số sinh dữ liệu thử. Ghi cấu hình CPU, RAM, I/O, pool, phiên bản index, kích thước dữ liệu, thông lượng, p50/p95/p99, lỗi và timeout, tuổi backlog, mức tiêu thụ và thời gian phục hồi. Báo riêng áp lực từ một tenant lên các tenant khác.
 
 **Quyết định.** Chốt ngưỡng chất lượng, độ trễ và chi phí với chủ sản phẩm trước khi chạy. Dùng [giả thuyết vận hành](operations.md) làm điểm bắt đầu. Chỉ bật bước tùy chọn nếu cải thiện đo được đáng chi phí và qua mọi điều kiện an toàn. Lưu bằng chứng cùng mã bản dựng, lệnh chạy, tham số sinh dữ liệu thử, cấu hình, người duyệt, ca chưa đạt và phạm vi được phép phát hành trong báo cáo CI của từng cổng. Nếu chưa chứng minh được một điều kiện bắt buộc, ghi hoãn và nêu phép thử cần chạy lại.
+
+## Lưu trữ trước P2
+
+Kiểm tra quét lại, ACL đổi độc lập, pin trước và sau khi đổi quyền, script 1 MiB, object trùng và lỗi ghi. Đối chiếu số hàng và kích thước attributes thay vì suy ra từ số lần đọc. Xem [phạm vi P1.5](phases/P1.5.md).

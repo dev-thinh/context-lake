@@ -16,7 +16,7 @@ it('captures only catalog metadata and synthetic G1 evidence', async () => {
   ).rows
   const roles = (
     await q.query(`select rolname,rolsuper,rolbypassrls,rolcanlogin from pg_roles
-    where rolname in ('lake_api','lake_worker','lake_reader') order by rolname`)
+    where rolname in ('lake_api','lake_worker','lake_reader','lake_control') order by rolname`)
   ).rows
   const schema = (await q.query('select version,checksum from public.lake_migrations order by version')).rows
   const engine = (await q.query("select current_setting('server_version') as version")).rows[0]
@@ -25,7 +25,7 @@ it('captures only catalog metadata and synthetic G1 evidence', async () => {
   ).rows
   expect(tables.length).toBeGreaterThan(10)
   expect(tables.every((t) => t.relrowsecurity && t.relforcerowsecurity)).toBe(true)
-  expect(roles).toHaveLength(3)
+  expect(roles).toHaveLength(4)
   expect(roles.every((r) => !r.rolsuper && !r.rolbypassrls && !r.rolcanlogin)).toBe(true)
   expect(extensions).toHaveLength(2)
   const minimal = await runConformance(contractCases(baseline))
@@ -53,6 +53,8 @@ it('captures only catalog metadata and synthetic G1 evidence', async () => {
       reports: ['rls.json', 'capabilities.json', 'normalized.json', 'conformance.json', 'results.json'],
     },
   }
+  await mkdir('artifacts/p0', { recursive: true })
+  await writeFile('artifacts/p0/rls.json', JSON.stringify(artifacts.rls, null, 2) + '\n')
   await mkdir('artifacts/p1', { recursive: true })
   for (const [name, data] of Object.entries(artifacts)) {
     await writeFile('artifacts/p1/' + name + '.json', JSON.stringify(data, null, 2) + '\n')

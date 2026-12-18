@@ -5,7 +5,6 @@ import { mkdir, writeFile } from 'node:fs/promises'
 
 const evidence: Reporter = {
   async onTestRunEnd(modules, errors, reason) {
-    if (!modules.some((m) => m.relativeModuleId.endsWith('evidence.test.ts'))) return
     const files = modules.map((m) => ({
       file: m.relativeModuleId,
       state: m.state(),
@@ -13,6 +12,15 @@ const evidence: Reporter = {
       failed: Array.from(m.children.allTests('failed')).length,
       skipped: Array.from(m.children.allTests('skipped')).length,
     }))
+    const foundation = files.filter((f) => f.file.includes('tests/p0/'))
+    if (foundation.length) {
+      await mkdir('artifacts/p0', { recursive: true })
+      await writeFile(
+        'artifacts/p0/results.json',
+        JSON.stringify({ reason, errors: errors.length, files: foundation }, null, 2) + '\n',
+      )
+    }
+    if (!modules.some((m) => m.relativeModuleId.endsWith('evidence.test.ts'))) return
     await mkdir('artifacts/p1', { recursive: true })
     await writeFile(
       'artifacts/p1/results.json',
@@ -24,7 +32,7 @@ const evidence: Reporter = {
 export default defineConfig({
   test: {
     reporters: ['default', evidence],
-    pool: 'threads',
+    pool: process.env.TEST_DATABASE_URL ? 'threads' : 'forks',
     include: ['tests/**/*.test.ts'],
     fileParallelism: false,
     hookTimeout: 30000,

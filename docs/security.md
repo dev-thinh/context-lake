@@ -62,3 +62,7 @@ Chủ dữ liệu và vận hành chốt lịch lưu theo tenant trước khi nh
 | Sao lưu và nhật ký | Ví dụ backup quay vòng 35 ngày, audit 180 ngày. Giữ sổ thu hồi và xóa tối thiểu qua mọi điểm khôi phục còn dùng được. Chỉ giữ định danh tối thiểu cần để ngăn phục hồi nhầm |
 
 Phân biệt gỡ tham chiếu, thu hồi grant và xóa tài liệu. Khi xóa, hủy việc đang chờ, chặn kết quả đến muộn và xử lý cả dữ liệu dẫn xuất. Chỉ dọn blob dùng chung khi hết tham chiếu hợp lệ. Rà soát các bản đã chia sẻ theo nguồn gốc và chính sách xóa, không coi gỡ bookmark là xóa bản nhóm. Nếu có lệnh bảo toàn dữ liệu, cô lập bản phải giữ, hạn chế truy cập và ghi rõ lý do chưa xóa vật lý. [Quy trình khôi phục](operations.md) bắt buộc phát lại các lần xóa và thu hồi trước khi mở đọc.
+
+## Lưu trữ trước P2
+
+Giới hạn tái sử dụng object cục bộ trong tenant, source và epoch. Không trả khóa vật lý. Kiểm tra quyền trước và sau khi đọc, kiểm tra digest và từ chối khi file hỏng. Xem [phạm vi P1.5](phases/P1.5.md).

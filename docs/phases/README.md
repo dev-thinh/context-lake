@@ -6,13 +6,14 @@
 
 ## Lộ trình và mốc dùng được
 
-Có **9 giai đoạn, 57 nhiệm vụ và 34 ca nghiệm thu chính**. Mỗi nhiệm vụ có mã riêng, chủ trì, phụ thuộc, tệp dự kiến và kết quả cần quan sát. Cột cuối dẫn tới [ma trận kiểm thử](../testing.md). Đối chiếu [hành trình sản phẩm](../product.md), [quy ước triển khai](../engineering.md) và [OpenAPI](../contracts/openapi.json) khi chốt từng cổng.
+Có thêm [P1.5](P1.5.md) bên cạnh **9 giai đoạn, 57 nhiệm vụ và 34 ca nghiệm thu chính**. Mỗi nhiệm vụ có mã riêng, chủ trì, phụ thuộc, tệp dự kiến và kết quả cần quan sát. Cột cuối dẫn tới [ma trận kiểm thử](../testing.md). Đối chiếu [hành trình sản phẩm](../product.md), [quy ước triển khai](../engineering.md) và [OpenAPI](../contracts/openapi.json) khi chốt từng cổng.
 
 | Giai đoạn | Đầu vào | Chủ trì | Đầu ra phải kiểm chứng | Cổng và phạm vi |
 |---|---|---|---|---|
 | [P0 · Nền tảng](P0.md) | Đặc tả | Nền tảng, bảo mật | DB và CI dựng được từ trống. Bootstrap tenant, xác thực, phân quyền và thu hồi bằng vai trò thật | G0 · FR01 · G0.1–G0.3 |
 | [P1 · Tài nguyên và SDK](P1.md) | G0 | Kiến trúc, dữ liệu | Khóa tài nguyên, phiên bản, quyền, bằng chứng và bộ thử connector | G1 · FR14 · G1.1–G1.3 |
-| [P2 · Kết nối và đồng bộ](P2.md) | G1 | Tích hợp, chủ nguồn | Test, discovery, duyệt phạm vi, điều phối, checkpoint và quota với adapter thử | G2 · FR15 · G2.1–G2.4 |
+| [P1.5 · Lưu trữ](P1.5.md) | P1 | Dữ liệu, bảo mật | Kho cục bộ, chống trùng, lịch sử quyền và retention | Bổ sung G1 |
+| [P2 · Kết nối và đồng bộ](P2.md) | G1 gồm P1.5 | Tích hợp, chủ nguồn | Test, discovery, duyệt phạm vi, điều phối, checkpoint và quota với adapter thử | G2 · FR15 · G2.1–G2.4 |
 | [P3 · File và ServiceNow](P3.md) | G2 | Backend, tích hợp | Nhập file độc lập, đồng bộ metadata chỉ đọc từ nhiều instance, xuất bản nguyên tử | G3 · FR02–FR05 · G3.1–G3.5 |
 | [P4 · Đồ thị cấu trúc](P4.md) | G3 | Dữ liệu, bảo mật | Phân tích AST, phân giải thực thể, kiểm tra từng cạnh và cập nhật theo thay đổi | G4 · FR16 · G4.1–G4.4 |
 | [P5 · Chia đoạn và tìm kiếm](P5.md) | G4 | Truy vấn | Truy xuất có trích dẫn, tái sử dụng embedding theo quyền, vẫn tìm được khi model tắt | G5 · FR17 · G5.1–G5.3 |
@@ -24,7 +25,7 @@ Có **9 giai đoạn, 57 nhiệm vụ và 34 ca nghiệm thu chính**. Mỗi nhi
 
 ```mermaid
 flowchart LR
-  G0 --> G1 --> G2
+  G0 --> P15[P1 và P1.5] --> G1 --> G2
   G2 --> File[P3-01/02 File] --> Publish[P3-05 Publish]
   G2 --> SN[P3-03/04 ServiceNow] --> Publish
   Publish --> G3 --> G4 --> G5 --> API[P6-01 đến P6-05]

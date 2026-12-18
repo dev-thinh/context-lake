@@ -1,3 +1,4 @@
+import { externalize } from '../storage/policy.js'
 import { createHash } from 'node:crypto'
 import type { Fault, Page, Row, Target } from '../sources/contract.js'
 import { evidenceFor } from './evidence.js'
@@ -8,6 +9,7 @@ export function digest(value: unknown) {
 }
 function normalize(row: Row, p: Profile) {
   const evidence = evidenceFor(row, p)
+  const objectFields: string[] = []
   const fields: Record<string, unknown> = {}
   const aliases: Record<string, string> = {}
   const links: Record<string, unknown> = {}
@@ -19,6 +21,7 @@ function normalize(row: Row, p: Profile) {
       const value =
         spec.type === 'text' && typeof raw === 'string' ? raw.normalize('NFC').replace(/\r\n?/g, '\n') : raw
       fields[name] = value
+      if (externalize(spec, value)) objectFields.push(name)
       if (spec.alias && typeof value === 'string' && value.trim()) aliases[name] = value
       if (spec.link) links[name] = value
       if (spec.semantic) input[name] = value
@@ -34,7 +37,7 @@ function normalize(row: Row, p: Profile) {
     acl: digest(acl),
   }
   const data = row.op === 'upsert' ? { ...row, fields } : row
-  return { ...data, evidence, hashes, aliases }
+  return { ...data, evidence, hashes, aliases, objectFields }
 }
 type Binding = Pick<
   Target,
@@ -90,7 +93,7 @@ export function checkedRows(rows: readonly unknown[], target: Target, p: Profile
   if (p.partition !== target.partition) throw new Error('scope_changed')
   const batch = normalizeBatch(rows, p)
   if (batch.faults.some((f) => f.code !== 'incomplete')) throw new Error('invalid_data')
-  return batch.changes.map(({ evidence, hashes, aliases, ...row }) => {
+  return batch.changes.map(({ evidence, hashes, aliases, objectFields, ...row }) => {
     if (row.op === 'upsert' && !Object.keys(row.fields).every((k) => target.fields.includes(k)))
       throw new Error('scope_changed')
     return row

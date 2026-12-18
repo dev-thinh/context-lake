@@ -18,9 +18,10 @@ export async function resolveIdentity(
   create: boolean,
 ) {
   const args = [source.sourceId, counter(source.epoch), key.kind, key.externalId]
-  // Serialize the natural key even when the first resource row does not yet exist.
+  // Serialize publication per source epoch, including the first insert. One lock per
+  // epoch keeps lock memory bounded across large scans.
   await db.query("select pg_advisory_xact_lock(hashtextextended(current_setting('lake.tenant_id')||$1,0))", [
-    JSON.stringify(args),
+    JSON.stringify([source.sourceId.toLowerCase(), source.epoch]),
   ])
   const { rows } = await db.query<{ resource_id: string; retired_at: string | null }>(
     `

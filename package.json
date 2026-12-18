@@ -7,10 +7,14 @@
     "node": "24.19.0"
   },
   "scripts": {
+    "api": "node src/runtime/api.ts",
+    "worker": "node src/runtime/worker.ts",
+    "bootstrap": "node scripts/bootstrap.ts",
+    "verify:runtime": "node scripts/verify-runtime.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:init": "node scripts/init-db.ts",
-    "regression": "node tests/graph.test.cjs && node tests/docs.test.cjs && node tests/explorer.test.cjs && python tests/contracts_test.py"
+    "regression": "node tests/graph.test.cjs && node tests/docs.test.cjs && node tests/explorer.test.cjs && python3 tests/contracts_test.py"
   },
   "dependencies": {
     "ajv": "8.20.0",

@@ -54,3 +54,7 @@ Tái sử dụng vector theo miền dữ liệu được duyệt, dấu vân tay
 Hiển thị theo [hợp đồng API](api.md) lượng đã dùng, đang giữ, khả dụng, giới hạn tốc độ, kỳ đặt lại, nguyên nhân và cách xử lý. Ngưỡng cảnh báo thử là 80% tổng đã dùng và đang giữ. Khi chạm trần, từ chối phần vượt và nêu thời điểm thử lại nếu xác định được. Giải phóng dung lượng chỉ khi đã dọn phần lưu thuộc hạn mức tương ứng.
 
 Hằng ngày, đối soát tổng sổ với bộ đếm, job, dung lượng và báo cáo nhà cung cấp theo đơn vị, kỳ và bên chịu phí. Kiểm tra khoản giữ quá hạn, số âm, việc trùng, hóa đơn chưa khớp và tỷ lệ retry. Chênh lệch chưa giải thích được phải có người xử lý và tạm dừng đường tính phí liên quan theo [quy trình vận hành](operations.md). So sánh chi phí trên mỗi 1.000 lần đọc thành công, mỗi nguồn hoạt động và mỗi tài liệu thay đổi cùng [kết quả chất lượng](testing.md) trước khi bật tính năng tùy chọn.
+
+## Lưu trữ trước P2
+
+Đo riêng byte logic theo field và byte vật lý sau tái sử dụng. Tính cả ACL, index và WAL. P2 phải kiểm tra ngân sách trước khi lấy payload, kể cả khi dự kiến trùng. Xem [phạm vi P1.5](phases/P1.5.md).

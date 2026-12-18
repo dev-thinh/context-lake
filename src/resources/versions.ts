@@ -1,3 +1,4 @@
+import { contentDigest, type ObjectStore } from '../storage/contract.js'
 import type { Sql } from '../db/transaction.js'
 import { resolveIdentity, counter, type SourceEpoch } from './identity.js'
 import { setAccess, type Policy } from './access.js'
@@ -11,6 +12,7 @@ export async function appendVersion(
   revision: string,
   change: Change,
   policy?: Policy,
+  store?: ObjectStore,
 ) {
   counter(revision)
   if (change.op === 'unavailable') throw new Error('recheck_required')
@@ -34,7 +36,7 @@ export async function appendVersion(
   )
     throw new Error('unverified_access')
   const approved = await db.query(
-    `select 1 from lake.sources s,jsonb_array_elements(s.selection) part
+    `select s.tenant_id from lake.sources s,jsonb_array_elements(s.selection) part
     where source_id=$1 and status='active' and part->>'partition'=$2
     and (part->'fields') ?& $3::text[] and (s.provider='file')=$4`,
     [source.sourceId, change.evidence?.partition, isLive ? Object.keys(change.fields) : [], !b],
@@ -44,13 +46,27 @@ export async function appendVersion(
   const { sourceId, epoch } = source
   const ref = { sourceId, epoch, resourceId }
   const args = [sourceId, epoch, resourceId, revision]
-  const previous = await db.query<{ valid_from: string }>(
-    `select valid_from from lake.resource_versions
-    where source_id=$1 and epoch=$2 and resource_id=$3 and valid_to is null`,
-    args.slice(0, 3),
+  const { record, metadata, links, input, acl } = change.hashes
+  const previous = await db.query<{ version_id: string; same: boolean; published_acl: string }>(
+    `select v.version_id,
+       (v.record_hash=decode($4,'hex') and v.metadata_hash=decode($5,'hex')
+        and v.link_hash=decode($6,'hex') and v.input_hash=decode($7,'hex')) as same,
+       coalesce((select a.acl_version from lake.revision_acl a
+        where a.source_id=$1 and a.epoch=$2 and a.resource_id=$3 and a.revision>=v.valid_from
+        order by revision desc limit 1),v.acl_version) as published_acl
+     from lake.resource_versions v
+     where source_id=$1 and epoch=$2 and resource_id=$3 and valid_to is null`,
+    [sourceId, epoch, resourceId, record, metadata, links, input],
   )
-  if (previous.rows.length && BigInt(previous.rows[0].valid_from) >= BigInt(revision))
-    throw new Error('stale_revision')
+  const current = previous.rows[0]
+  const seen = await db.query(
+    `update lake.resources set last_seen_revision=$4
+     where source_id=$1 and epoch=$2 and resource_id=$3 and coalesce(last_seen_revision,0)<$4
+     and not exists (select from lake.resource_versions where source_id=$1 and epoch=$2
+       and resource_id=$3 and valid_to is null and valid_from>=$4) returning resource_id`,
+    args,
+  )
+  if (!seen.rows.length) throw Error('stale_revision')
   let effective: Policy = { state: 'blocked' }
   if (isLive && policy?.state === 'verified') {
     const readers = Object.fromEntries(
@@ -62,13 +78,33 @@ export async function appendVersion(
     effective = { ...policy, readers }
   }
   const aclVersion = await setAccess(db, ref, effective)
-  if (previous.rows.length)
+  if (isLive && current?.same) {
+    if (String(current.published_acl) !== String(aclVersion))
+      await db.query(
+        "insert into lake.revision_acl values(current_setting('lake.tenant_id')::uuid,$1,$2,$3,$4,$5)",
+        [...args, aclVersion],
+      )
+    return { ...ref, versionId: current.version_id }
+  }
+  const attributes = isLive ? { ...change.fields } : {}
+  const objects = new Map<string, string>()
+  for (const name of change.objectFields) {
+    if (!store) throw Error('missing_store')
+    const value = attributes[name]
+    if (typeof value !== 'string') throw Error('invalid_object')
+    const scope = { tenant: String(approved.rows[0].tenant_id), source: sourceId, epoch }
+    const bytes = Buffer.from(value)
+    const expected = contentDigest(bytes)
+    if ((await store.put(scope, bytes)) !== expected) throw Error('digest_mismatch')
+    objects.set(name, expected)
+    attributes[name] = { storage: 'object' }
+  }
+  if (current)
     await db.query(
       `update lake.resource_versions set valid_to=$4
     where source_id=$1 and epoch=$2 and resource_id=$3 and valid_to is null`,
       args,
     )
-  const { record, metadata, links, input, acl } = change.hashes
   const saved = await db.query<{ version_id: string }>(
     `insert into lake.resource_versions
     (tenant_id,source_id,epoch,resource_id,valid_from,state,native_version,observed_at,evidence,
@@ -88,11 +124,16 @@ export async function appendVersion(
       input,
       acl,
       aclVersion,
-      JSON.stringify(isLive ? change.fields : {}),
+      JSON.stringify(attributes),
       isLive ? null : change.deletionProof,
     ],
   )
   const versionId = saved.rows[0].version_id
+  for (const [name, hash] of objects)
+    await db.query(
+      "insert into lake.field_objects values(current_setting('lake.tenant_id')::uuid,$1,$2,$3,$4,$5,decode($6,'hex'))",
+      [sourceId, epoch, resourceId, versionId, name, hash],
+    )
   for (const [field, value] of Object.entries(change.aliases))
     await db.query(
       `insert into lake.aliases values(current_setting('lake.tenant_id')::uuid,

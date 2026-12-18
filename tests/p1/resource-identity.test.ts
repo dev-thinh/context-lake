@@ -194,3 +194,240 @@ it.each(['connection', 'membership', 'grant', 'policy'])(
     expect(await readResource(q, ref, ids.payments, '1')).toBeNull()
   },
 )
+
+it('G0.2 checks both endpoints, evidence and summary field on real versioned resources', async () => {
+  const { visibleRelation } = await import('../../src/auth/authorize.ts')
+  const q = db()
+  await seed(q)
+  const source = await setup()
+  const refs: {
+    source: string
+    resource: string
+    version: string
+    epoch: string
+    revision: string
+    field: string
+  }[] = []
+  for (const key of ['001', '002', '003', '004']) {
+    const ref = await appendVersion(q, source, '1', source.change(upsert(key)), policy)
+    refs.push({
+      source: source.sourceId,
+      resource: ref.resourceId,
+      version: ref.versionId,
+      epoch: '1',
+      revision: '1',
+      field: 'title',
+    })
+  }
+  const check = async () => {
+    await scope(q, ids.t1, ids.a, 'lake_api')
+    return visibleRelation(q, ids.payments, {
+      from: refs[0],
+      to: refs[1],
+      evidence: refs[2],
+      inputs: [refs[3]],
+    })
+  }
+  expect(await check()).toBe(true)
+  for (const item of refs) {
+    await scope(q)
+    const ref = { ...source, resourceId: item.resource }
+    await setAccess(q, ref, { ...policy, readers: { [ids.a]: ['script'] } })
+    expect(await check()).toBe(false)
+    await scope(q)
+    await setAccess(q, ref, policy)
+    expect(await check()).toBe(true)
+  }
+})
+it('reads only the exact bound field blob and blocks the old reference after revocation', async () => {
+  const { readBlob } = await import('../../src/storage/objects.ts')
+  const { createHash } = await import('node:crypto')
+  const { mkdtemp, writeFile, unlink, rmdir } = await import('node:fs/promises')
+  const q = db()
+  await seed(q)
+  const source = await setup()
+  const v = await appendVersion(q, source, '1', source.change(upsert()), policy)
+  const digest = createHash('sha256').update('Café').digest()
+  await q.query("insert into lake.field_objects values($1,$2,1,$3,$4,$5,decode($6,'hex'))", [
+    ids.t1,
+    v.sourceId,
+    v.resourceId,
+    v.versionId,
+    'title',
+    digest.toString('hex'),
+  ])
+  const root = await mkdtemp('/tmp/lake-private-')
+  const file = root + '/' + ids.t1 + '-' + digest.toString('hex')
+  await writeFile(file, 'Café')
+  try {
+    const ref = {
+      workspace: ids.payments,
+      source: v.sourceId,
+      epoch: '1',
+      resource: v.resourceId,
+      revision: '1',
+      field: 'title',
+    }
+    await scope(q, ids.t1, ids.a, 'lake_api')
+    expect((await readBlob(q, root, ref)).toString()).toBe('Café')
+    await expect(readBlob(q, root, { ...ref, field: 'script' })).rejects.toThrow('forbidden')
+    await scope(q)
+    await setAccess(q, v, { state: 'blocked' })
+    await scope(q, ids.t1, ids.a, 'lake_api')
+    await expect(readBlob(q, root, ref)).rejects.toThrow('forbidden')
+  } finally {
+    await unlink(file)
+    await rmdir(root)
+  }
+})
+
+it('retains one content version across scans and honors the ACL published at each revision', async () => {
+  const q = db()
+  await seed(q)
+  const source = await setup()
+  const change = source.change(upsert())
+  const first = await appendVersion(q, source, '1', change, policy)
+  const narrow = { ...policy, readers: { [ids.a]: ['title'] } }
+  await setAccess(q, first, {
+    ...policy,
+    readers: { ...policy.readers, [ids.a]: ['script', 'title', 'script'] },
+  })
+  for (let rev = 2; rev <= 11; rev++) {
+    if (rev > 5)
+      await q.query('insert into lake.publications values ($1,$2,1,$3,$4)', [
+        ids.t1,
+        source.sourceId,
+        rev,
+        rev - 1,
+      ])
+    const next = await appendVersion(q, source, String(rev), change, rev === 3 ? narrow : policy)
+    expect(next).toEqual(first)
+  }
+  expect((await q.query('select * from lake.resource_versions')).rows).toHaveLength(1)
+  expect((await q.query('select * from lake.resource_acl')).rows).toHaveLength(3)
+  expect((await q.query('select * from lake.revision_acl')).rows).toHaveLength(2)
+  await expect(appendVersion(q, source, '6', change, policy)).rejects.toThrow('stale_revision')
+  await scope(q, ids.t1, ids.a, 'lake_api')
+  expect((await readResource(q, first, ids.payments, '3'))?.fields).toEqual({ title: 'Café' })
+  expect((await readResource(q, first, ids.payments, '4'))?.fields).toHaveProperty('script')
+})
+
+it('keeps a 1 MiB script out of JSONB, shares bytes on rename and denies revoked pins', async () => {
+  const { mkdtemp, readdir, rm } = await import('node:fs/promises')
+  const { localStore } = await import('../../src/storage/local.ts')
+  const { readBlob } = await import('../../src/storage/objects.ts')
+  const q = db()
+  await seed(q)
+  const source = await setup()
+  const root = await mkdtemp('/tmp/lake-objects-')
+  const store = localStore(root)
+  const script = 'x'.repeat(1024 * 1024)
+  const item = (title: string) => source.change({ ...upsert(), fields: { title, script } })
+  try {
+    const v = await appendVersion(q, source, '1', item('first'), policy, store)
+    await appendVersion(q, source, '2', item('second'), policy, store)
+    expect(await readdir(root)).toHaveLength(1)
+    const result =
+      await q.query(`select attributes->'script' as marker, octet_length(attributes::text) as size
+      from lake.resource_versions`)
+    expect(result.rows).toHaveLength(2)
+    for (const row of result.rows) {
+      expect(row.marker).toEqual({ storage: 'object' })
+      expect(row.size).toBeLessThan(100)
+    }
+    const ref = {
+      workspace: ids.payments,
+      source: v.sourceId,
+      epoch: '1',
+      resource: v.resourceId,
+      revision: '1',
+      field: 'script',
+    }
+    await scope(q, ids.t1, ids.a, 'lake_api')
+    expect((await readBlob(q, store, ref)).toString()).toBe(script)
+    const faulty = { ...store, get: async () => Buffer.from('corrupt') }
+    await expect(readBlob(q, faulty, ref)).rejects.toThrow('forbidden')
+    const revokedDuringRead = {
+      ...store,
+      get: async (...args: Parameters<typeof store.get>) => {
+        const bytes = await store.get(...args)
+        await scope(q)
+        await setAccess(q, v, { state: 'blocked' })
+        await scope(q, ids.t1, ids.a, 'lake_api')
+        return bytes
+      },
+    }
+    await expect(readBlob(q, revokedDuringRead, ref)).rejects.toThrow('forbidden')
+    await scope(q)
+    await appendVersion(q, source, '3', item('second'), { ...policy, readers: { [ids.a]: ['title'] } }, store)
+    await scope(q, ids.t1, ids.a, 'lake_api')
+    await expect(readBlob(q, root, ref)).rejects.toThrow('forbidden')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('rolls back the identity and ACL on storage failure and permits retry', async () => {
+  const q = db()
+  await seed(q)
+  const source = await setup()
+  const change = source.change({ ...upsert(), fields: { title: 'ok', script: 'x'.repeat(4097) } })
+  await q.query('savepoint attempt')
+  await expect(appendVersion(q, source, '1', change, policy)).rejects.toThrow('missing_store')
+  await q.query('rollback to attempt')
+  const faulty = {
+    put: async () => '0'.repeat(64),
+    get: async () => Buffer.from('unused'),
+  }
+  await expect(appendVersion(q, source, '1', change, policy, faulty)).rejects.toThrow('digest_mismatch')
+  await q.query('rollback to attempt')
+  expect((await q.query('select * from lake.resources')).rows).toHaveLength(0)
+  expect((await q.query('select * from lake.resource_acl')).rows).toHaveLength(0)
+  await appendVersion(q, source, '1', source.change(upsert()), policy)
+})
+
+// Opt in on a disposable PostgreSQL instance. The fixture rolls back all three scans.
+if (process.env.LAKE_STORAGE_BENCH === '1' && process.env.TEST_DATABASE_URL) {
+  it('measures 10k records, an unchanged scan and one percent changed', async () => {
+    const q = db()
+    await seed(q)
+    const source = await setup()
+    const size = 10_000
+    for (const rev of [1, 2, 3]) {
+      const start = performance.now()
+      for (let i = 0; i < size; i++) {
+        const row = upsert(String(i), rev === 3 && i % 100 === 0 ? 'changed' : 'base')
+        await appendVersion(q, source, String(rev), source.change(row), policy)
+      }
+      const ms = Math.round(performance.now() - start)
+      const { rows } = await q.query(`select count(*)::int versions,
+        sum(pg_column_size(attributes))::bigint as bytes,
+        (select count(*)::int from lake.resource_acl) as acls
+        from lake.resource_versions`)
+      console.log({ rev, ms, ...rows[0] })
+      expect(rows[0]).toMatchObject({ versions: rev === 3 ? 10100 : 10000, acls: 10000 })
+    }
+  }, 1_800_000)
+}
+
+// PGlite runs in single-user mode and does not expose advisory locks in pg_locks.
+if (process.env.TEST_DATABASE_URL) {
+  it('uses one transaction advisory lock for multiple IDs in a source epoch', async () => {
+    const q = db()
+    await seed(q)
+    const source = await setup()
+    const locks = async () =>
+      (
+        await q.query(
+          "select objid, classid from pg_locks where locktype='advisory' and pid=pg_backend_pid()",
+        )
+      ).rows
+    const before = await locks()
+    await appendVersion(q, source, '1', source.change(upsert('a')), policy)
+    const first = await locks()
+    expect(first).toHaveLength(before.length + 1)
+    await appendVersion(q, source, '1', source.change(upsert('b')), policy)
+    expect(await locks()).toEqual(expect.arrayContaining(first))
+    expect(await locks()).toHaveLength(first.length)
+  })
+}

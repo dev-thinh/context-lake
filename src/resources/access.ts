@@ -27,22 +27,33 @@ export async function blockUnavailable(
 export async function setAccess(db: Sql, ref: ResourceRef, policy: Policy) {
   const args = [ref.sourceId, counter(ref.epoch), ref.resourceId]
   const verified = policy.state === 'verified'
-  const readers = verified ? policy.readers : {}
+  const supplied = verified ? policy.readers : {}
   const until = verified ? policy.validUntil : null
   if (
     verified &&
     (!Number.isFinite(instant(policy.validUntil)) ||
-      !Object.values(readers).every(
+      !Object.values(supplied).every(
         (fields) => Array.isArray(fields) && fields.every((f) => typeof f === 'string' && f),
       ))
   )
     throw new Error('invalid_policy')
+  const readers = Object.fromEntries(
+    Object.entries(supplied).map(([actor, fields]) => [actor, [...new Set(fields)].sort()]),
+  )
   const locked = await db.query(
     `select 1 from lake.resources where source_id=$1 and epoch=$2
     and resource_id=$3 and retired_at is null for update`,
     args,
   )
   if (!locked.rows.length) throw new Error('missing_resource')
+  const latest = await db.query<{ acl_version: string }>(
+    `select acl_version from (
+      select * from lake.resource_acl where source_id=$1 and epoch=$2 and resource_id=$3
+      order by acl_version desc limit 1
+    ) current_acl where state=$4 and verified_until is not distinct from $5::timestamptz and readers=$6::jsonb`,
+    [...args, policy.state, until, JSON.stringify(readers)],
+  )
+  if (latest.rows.length) return latest.rows[0].acl_version
   const acl = await db.query<{ acl_version: string }>(
     `insert into lake.resource_acl
     select current_setting('lake.tenant_id')::uuid,$1,$2,$3,coalesce(max(acl_version),0)+1,$4,$5,$6,decode($7,'hex')

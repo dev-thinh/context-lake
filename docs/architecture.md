@@ -142,3 +142,7 @@ API đại diện người dùng ở các mũi tên tới database. Không có g
 Với ServiceNow, một source có thể là tập metadata được phép của một môi trường. Bảng là phân đoạn có cursor riêng, record là resource. Khi A apply qua pipeline, ghi operation, đọc lại đối tượng thật và chỉ thông báo published sau khi cập nhật lake. Khi A sửa trực tiếp, event hoặc polling phát hiện thay đổi muộn hơn. Muốn B xác minh tức thời cần đọc đích danh tại nguồn. Khi promote, kiểm chứng lại môi trường đích. Với hệ thống ticket, áp dụng cùng nguyên tắc ở cấp project, issue và comment có quyền hẹp hơn.
 
 Xem [mô hình dữ liệu](data-model.md), [hợp đồng nhập](ingestion.md), [truy vấn](retrieval.md) và [runbook](operations.md) để triển khai từng ranh giới.
+
+## Lưu trữ trước P2
+
+Core định tuyến field sau chuẩn hóa. Kho cục bộ cung cấp thao tác ghi bất biến và đọc có kiểm tra digest. PostgreSQL quyết định quyền và tính hiển thị. Xem [phạm vi P1.5](phases/P1.5.md).

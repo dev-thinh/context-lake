@@ -123,3 +123,9 @@ Chỉ nhận insert, update, delete và acl_change. Ánh xạ connection vào te
 | Đã gọi model nhưng chưa biết kết quả | Đối soát theo ID công việc và sổ chi phí, kiểm tra lại manifest, quyền và trạng thái xóa trước khi gắn kết quả |
 
 Chạy thử 100 refresh trùng, một event mới giữa commit và kết thúc, một lần giao lại sai thứ tự, một lượt đổi quyền khi đang parse và một worker cũ cố publish sau takeover. Đối chiếu ID, digest, số revision, bộ đếm và sổ phí với kết quả độc lập. Ghi nhận tuổi cursor, độ trễ, coverage, số trang, byte, retry và lỗi quyền theo phạm vi cho phép. Xem [kiểm thử](testing.md), [vận hành](operations.md) và [bộ thử SDK](connectors/sdk.md).
+
+## Lưu trữ trước P2
+
+Sau khi xác minh phạm vi, khóa ghi theo tenant, source và epoch rồi đối chiếu hash nội dung, alias, link, semantic input. Quét lại không tạo phiên bản nếu các hash giữ nguyên. Vẫn xử lý quyền và ghi nhận revision đã xét. Bằng chứng phiên bản thuộc lần tạo nội dung. Xem [phạm vi P1.5](phases/P1.5.md).
+
+Các giao dịch ghi cùng nguồn và epoch chờ nhau đến khi giao dịch hiện tại kết thúc. Số khóa advisory trong một đợt nhập phụ thuộc số nguồn và epoch, không tăng theo số record. P2 nên xử lý song song ở bước tải và chuẩn hóa trước khi vào giao dịch ghi. Nếu một giao dịch ghi nhiều nguồn, lấy khóa theo cùng thứ tự để tránh deadlock.
