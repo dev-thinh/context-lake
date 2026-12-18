@@ -21,17 +21,24 @@ const definitions = [
     'name',
     'api_name client_callable description active sys_scope script',
   ],
-  ['sysauto_script', 'scheduled_job', 'name', 'run_type active sys_scope script'],
+  ['sysauto_script', 'scheduled_job', 'name', 'run_type active sys_scope script condition'],
   [
     'sys_ui_policy',
     'ui_policy',
     'short_description table',
-    'order on_load reverse_if_false active sys_scope conditions script_true script_false',
+    'order on_load reverse_if_false inherit active sys_scope conditions script_true script_false',
   ],
   ['sys_ui_policy_action', 'ui_policy_action', 'ui_policy field', 'table mandatory visible disabled cleared'],
-  ['sys_script_client', 'client_script', 'name table', 'type field ui_type active sys_scope script'],
-  ['sys_ui_action', 'ui_action', 'name table', 'action_name client active sys_scope condition script'],
+  ['sys_script_client', 'client_script', 'name table', 'type field ui_type active sys_scope script condition applies_extended order'],
+  ['sys_ui_action', 'ui_action', 'name table', 'action_name client active sys_scope condition script client_script_v2 order'],
   ['sys_security_acl', 'acl', 'name operation type', 'admin_overrides active sys_scope condition script'],
+  ['sysrule_assignment','assignment_rule','name table','active order condition script'],
+  ['sysrule_view','view_rule','name table','active order condition script'],
+  ['sysrule_escalate','escalation_rule','name table','order condition assignment_script advanced_condition reset_condition pause_condition'],
+  ['sys_data_policy2','data_policy','short_description model_table','conditions active inherit reverse_if_false'],
+  ['sys_data_policy_rule','data_policy_action','field sys_data_policy','table mandatory disabled'],
+  ['sys_dictionary_override','dictionary_override','name element','base_table mandatory_override read_only_override calculation_override calculation reference_qual_override reference_qual'],
+  ['sysevent_email_action','notification','name collection','active condition advanced_condition'],
 ]
 export const tables = definitions.map(([partition, kind, required, optional], i) => {
   const mandatory = ['sys_id', 'sys_updated_on', ...required.split(' ')]
@@ -44,7 +51,7 @@ export const tables = definitions.map(([partition, kind, required, optional], i)
     extended: i >= 3,
   }
 })
-export const codeField = (name: string) => /^(script(_true|_false)?|conditions?|filter_condition)$/.test(name)
+export const codeField = (name: string) => /^(script(_true|_false)?|conditions?|filter_condition|advanced_condition|reset_condition|pause_condition|assignment_script|client_script_v2|calculation|reference_qual)$/.test(name)
 export function table(name: string, fields: readonly string[], extended = false, code = false) {
   const t = tables.find((x) => x.partition === name)
   ensure(

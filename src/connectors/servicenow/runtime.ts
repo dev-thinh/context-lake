@@ -7,7 +7,7 @@ import { ConnectorRegistry, type Registration } from '../registry.ts'
 import { ensure } from '../validation.ts'
 import { adapter, capabilities, fieldsFor, profile, relation, type Instance } from './adapter.ts'
 import { httpsWire, TokenCache, type Credential, type Wire } from './client.ts'
-import { tables } from './tables.ts'
+import { tables, codeField } from './tables.ts'
 import { publish, type Item } from '../../publish/commit.ts'
 import type { Worker } from '../../sync/scan.ts'
 import type { Principal } from '../../db/transaction.ts'
@@ -65,6 +65,7 @@ export function environment(
   credentials = (i: Instance) => credential(config.vaultRoot, i),
   transport: (i: Instance) => Wire = (i) => httpsWire(i.origin, i.addresses),
   now = Date.now,
+  scoped?: {version:string; get:(path:string,signal:AbortSignal,cap:number,wire:Wire)=>ReturnType<ReturnType<TokenCache['client']>>},
 ): Worker {
   const cache = new TokenCache()
   const proofs = new WeakMap<Registration, Map<string, string>>()
@@ -97,7 +98,7 @@ export function environment(
           binding.version === i.version,
         'scope_changed',
       )
-      const secret = await credentials(i)
+      const secret = scoped ? undefined : await credentials(i)
       const send = transport(i)
       const wire: Wire = async (path, headers, body, signal, cap) => {
         const available = budget ? await budget.before() : cap
@@ -106,7 +107,7 @@ export function environment(
         budget?.charge(response.bytes ?? Buffer.byteLength(JSON.stringify(response.data)))
         return response
       }
-      const { connector, independent } = adapter(i, cache.client(binding, secret, wire), secret.version, now)
+      const { connector, independent } = adapter(i, scoped ? (path,signal,cap)=>scoped.get(path,signal,cap,wire) : cache.client(binding, secret!, wire), scoped?.version??secret!.version, now)
       const entry = new ConnectorRegistry().register(connector, {
         implementation: 'snow-table-v1',
         normalization: '1',
@@ -146,7 +147,8 @@ export function environment(
           ensure(value.length <= 256)
           return [{ field, target: value, relation: rel, locator: change.key.externalId + '#' + field }]
         })
-        return { change, edges, policy: { state: 'verified', validUntil: i.validUntil, readers } }
+        const visible=Object.fromEntries(Object.entries(readers).map(([actor,fields])=>[actor,fields.filter(f=>!codeField(f)||change.fields[f]!==null)]))
+        return { change, edges, policy: { state: 'verified', validUntil: i.validUntil, readers:visible } }
       })
       const removed: string[] = []
       if (scan.mode !== 'delta' && !l.requested_id) {
