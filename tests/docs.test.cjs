@@ -18,7 +18,8 @@ for(const file of files){
  for (const [key,body] of s.split(/^### (?=P\d-\d\d )/m).slice(1).map(t=>[t.slice(0,5),t])){
    assert.ok(!tasks.has(key), 'duplicate '+key)
    assert.equal(path.basename(file),key.slice(0,2)+'.md',key)
-   for(const field of ['Phụ trách','Phụ thuộc','Tệp dự kiến','- [ ]'])assert.ok(body.includes(field),key+' missing '+field)
+   for(const field of ['Phụ trách','Phụ thuộc','Tệp dự kiến'])assert.ok(body.includes(field),key+' missing '+field)
+   assert.match(body,/^- \[[ x]\] /m,key+' missing checklist')
    tasks.set(key,body)
  }
  let prev=0

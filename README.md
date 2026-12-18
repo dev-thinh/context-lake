@@ -1,6 +1,8 @@
 # Context Lake
 
-**[P3 · Nhập File và metadata ServiceNow](docs/phases/P3-run.md)** · Đã kiểm thử File trên PostgreSQL và ServiceNow bằng dữ liệu mô phỏng. G3 còn chờ kiểm chứng trên instance thử và duyệt độc lập. Graph Explorer vẫn đọc tệp cục bộ.
+**[P4 · Đồ thị và bằng chứng](docs/phases/P4-run.md)** · Worker dựng đồ thị khi publish. Dùng `pnpm graph` để xem snapshot, duyệt, tìm đường đi, phân tích tác động và dựng lại. G4 còn chờ nghiệm thu độc lập.
+
+**[P3 · Nhập File và metadata ServiceNow](docs/phases/P3-run.md)** · Đã kiểm thử File trên PostgreSQL và đọc metadata giới hạn trên PDI. G3 còn chờ kiểm chứng đầy đủ và duyệt độc lập. Graph Explorer vẫn đọc tệp cục bộ.
 
 **[P2 · Kết nối và điều phối đồng bộ](docs/phases/P2-run.md)** · Đã có luồng quản trị, hàng đợi và worker mô phỏng. G2 còn chờ duyệt độc lập.
 
