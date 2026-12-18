@@ -1,3 +1,4 @@
+import { verifySync } from './verify-sync.ts'
 // Disposable PostgreSQL only. Uses temporary logins and a synthetic issuer.
 import { randomBytes, generateKeyPairSync, randomUUID, sign } from 'node:crypto'
 import { mkdtemp, rmdir, mkdir, writeFile, chmod } from 'node:fs/promises'
@@ -79,6 +80,12 @@ try {
     for (const table of ['sources', 'resources', 'resource_versions', 'publications', 'field_objects'])
       assert.equal((await db.query('select from lake.' + table + ' limit 1')).rowCount, 0)
   }
+  const actor = (
+    await db.query('select principal_id from lake.principals where tenant_id=$1 and administrator', [
+      tenantId,
+    ])
+  ).rows[0]
+  await verifySync(tenantId, actor.principal_id, token)
   await mkdir('artifacts/p0', { recursive: true })
   await writeFile(
     'artifacts/p0/runtime.json',
@@ -94,7 +101,23 @@ try {
     ),
   )
 } finally {
-  for (const table of ['audit', 'workspaces', 'principals', 'tenants'])
+  for (const table of [
+    'reservations',
+    'sync_events',
+    'sync_parts',
+    'streams',
+    'workspace_sources',
+    'source_connections',
+    'source_epochs',
+    'sources',
+    'probes',
+    'discovery',
+    'connections',
+    'audit',
+    'workspaces',
+    'principals',
+    'tenants',
+  ])
     await db.query('delete from lake.' + table + ' where tenant_id=$1', [tenantId])
   for (const user of logins) await db.query('drop role ' + user)
   await db.end()

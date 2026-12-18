@@ -16,7 +16,7 @@ export async function ready(db: Sql, root: string, role: 'lake_control' | 'lake_
       (r.rolsuper or r.rolbypassrls or r.rolcreaterole or r.rolname in ('lake_control','lake_worker','lake_reader'))
       and pg_has_role(session_user,r.oid,'MEMBER'))
     and not pg_is_in_recovery() and not exists(select from pg_class where relnamespace='lake'::regnamespace and relowner=pg_roles.oid)
-    and (select count(*) from pg_class where relnamespace='lake'::regnamespace and relname in ('audit','resources','field_objects','revision_acl') and relforcerowsecurity and relrowsecurity)=4`,
+    and (select count(*) from pg_class where relnamespace='lake'::regnamespace and relname in ('audit','resources','field_objects','revision_acl','streams','sync_parts','reservations','probes') and relforcerowsecurity and relrowsecurity)=8`,
     [role],
   )
   if (rows.length !== 1) throw Error('not_ready')

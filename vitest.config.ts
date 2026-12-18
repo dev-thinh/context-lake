@@ -12,6 +12,14 @@ const evidence: Reporter = {
       failed: Array.from(m.children.allTests('failed')).length,
       skipped: Array.from(m.children.allTests('skipped')).length,
     }))
+    const sync = files.filter((f) => f.file.includes('tests/p2/'))
+    if (sync.length) {
+      await mkdir('artifacts/p2', { recursive: true })
+      await writeFile(
+        'artifacts/p2/results.json',
+        JSON.stringify({ reason, errors: errors.length, files: sync }, null, 2) + '\n',
+      )
+    }
     const foundation = files.filter((f) => f.file.includes('tests/p0/'))
     if (foundation.length) {
       await mkdir('artifacts/p0', { recursive: true })

@@ -1,5 +1,5 @@
-import type { Sql } from '../db/transaction.js'
-import { canonicalSelection, selectorKey, type Selection } from './identity.js'
+import type { Sql } from '../db/transaction.ts'
+import { canonicalSelection, selectorKey, type Selection } from './identity.ts'
 
 export type SourceSpec = {
   name: string

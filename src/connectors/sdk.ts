@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
-import { digest } from '../resources/normalize.js'
+import { digest } from '../resources/normalize.ts'
 import type {
   Access,
   Checkpoint,
@@ -12,9 +12,9 @@ import type {
   Row,
   Scan,
   Target,
-} from '../sources/contract.js'
-import { effectiveCapabilities, type Limits } from './capabilities.js'
-import type { Pins, Registration } from './registry.js'
+} from '../sources/contract.ts'
+import { effectiveCapabilities, type Limits } from './capabilities.ts'
+import type { Pins, Registration } from './registry.ts'
 import {
   checkAccess,
   checkCheckpoint,
@@ -28,7 +28,7 @@ import {
   names,
   object,
   sourceError,
-} from './validation.js'
+} from './validation.ts'
 
 type Terminal = Extract<Page, { state: 'complete' }>
 export interface Core {

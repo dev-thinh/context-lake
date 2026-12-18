@@ -1,8 +1,8 @@
-import { externalize } from '../storage/policy.js'
+import { externalize } from '../storage/policy.ts'
 import { createHash } from 'node:crypto'
-import type { Fault, Page, Row, Target } from '../sources/contract.js'
-import { evidenceFor } from './evidence.js'
-import { validateRow, type Profile } from './validate.js'
+import type { Fault, Page, Row, Target } from '../sources/contract.ts'
+import { evidenceFor } from './evidence.ts'
+import { validateRow, type Profile } from './validate.ts'
 
 export function digest(value: unknown) {
   return createHash('sha256').update(JSON.stringify(value), 'utf8').digest('hex')

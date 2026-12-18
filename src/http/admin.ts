@@ -1,3 +1,4 @@
+import { operations } from './connections.ts'
 import { randomUUID } from 'node:crypto'
 import type { Sql } from '../db/transaction.ts'
 import type { Identity } from '../auth/authenticate.ts'
@@ -22,6 +23,7 @@ export async function admin(
     return { principal_id: await accept(db, tenant, claim[1], user) }
   }
   const actor = await resolve(db, user, tenant)
+  if (/^\w+ \/(connections|discoveries|sources|operations)\b/.test(route)) return operations(db, route, body)
   if (route === 'GET /session') {
     check()
     const {

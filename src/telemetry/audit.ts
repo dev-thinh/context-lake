@@ -15,7 +15,16 @@ export async function audit(
     | 'admin'
     | 'grant'
     | 'revoke'
-    | 'register',
+    | 'register'
+    | 'bind'
+    | 'probe'
+    | 'discover'
+    | 'rotate'
+    | 'pause'
+    | 'remove'
+    | 'approve'
+    | 'refresh'
+    | 'cancel',
   allowed = true,
 ) {
   await db.query(

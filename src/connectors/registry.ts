@@ -1,5 +1,5 @@
-import type { FileConnector, PullConnector } from '../sources/contract.js'
-import { checkCapabilities } from './capabilities.js'
+import type { FileConnector, PullConnector } from '../sources/contract.ts'
+import { checkCapabilities } from './capabilities.ts'
 
 export type Pins = Readonly<{ implementation: string; normalization: string }>
 export type Registration = Pins & { readonly adapter: Readonly<PullConnector> }

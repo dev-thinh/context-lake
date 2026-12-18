@@ -1,8 +1,10 @@
 # Context Lake
 
+**[P2 · Kết nối và điều phối đồng bộ](docs/phases/P2-run.md)** · Đã có luồng quản trị, hàng đợi và worker mô phỏng. Chưa kết nối ServiceNow thật. G2 còn chờ duyệt độc lập.
+
 [Lưu trữ và vòng đời trước P2](docs/phases/P1.5.md) · P1.5 đã có kho object cục bộ, chống trùng phiên bản và lịch sử quyền theo revision. [Kết quả kiểm tra](docs/phases/P1-run.md)
 
-**[Kiểm chứng P0 và P1](docs/phases/P1-run.md)** · Đã có API quản trị tối thiểu, worker kiểm tra trạng thái, xác thực bearer, mô hình tài nguyên và SDK chỉ đọc. Kiểm thử tự động đã chạy trên PostgreSQL 17. G0 và G1 còn chờ duyệt độc lập. Chưa triển khai P2.
+**[Kiểm chứng P0 và P1](docs/phases/P1-run.md)** · Đã có API quản trị tối thiểu, worker kiểm tra trạng thái, xác thực bearer, mô hình tài nguyên và SDK chỉ đọc. Kiểm thử tự động đã chạy trên PostgreSQL 17. G0 và G1 còn chờ duyệt độc lập.
 
 **[Bắt đầu với bộ tài liệu](docs/README.md)** · [Mở Graph Explorer bản một tệp](Graph-Explorer.html) · [Kế hoạch P0–P8](docs/phases/README.md)
 

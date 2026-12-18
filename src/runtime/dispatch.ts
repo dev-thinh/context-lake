@@ -1,0 +1,31 @@
+import type pg from 'pg'
+import { inTransaction, type Principal } from '../db/transaction.ts'
+import { probeNext } from '../connections/discover.ts'
+import { runNext, type Transaction, type Worker } from '../sync/scan.ts'
+import { webhook } from '../sync/inbox.ts'
+
+export type Dispatch = { actor: Principal; environment: Worker; eventKey: (connection: string) => Buffer }
+export function dispatcher(pool: pg.Pool, d: Dispatch) {
+  const tx: Transaction = async (fn) => {
+    const client = await pool.connect()
+    try {
+      return await inTransaction(client, d.actor, async (db) => {
+        await db.query('set local role lake_worker')
+        return fn(db)
+      })
+    } finally {
+      client.release()
+    }
+  }
+  return {
+    async tick() {
+      await tx((db) => probeNext(db, d.environment))
+      return runNext(tx, d.environment)
+    },
+    event(connection: string, raw: Buffer, time: number, signature: string) {
+      return tx((db) =>
+        webhook(db, connection, raw, time, signature, d.environment.clock.now(), d.eventKey(connection)),
+      )
+    },
+  }
+}
