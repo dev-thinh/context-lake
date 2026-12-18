@@ -44,7 +44,7 @@ it('captures only catalog metadata and synthetic G1 evidence', async () => {
       build: process.env.GITHUB_SHA ?? 'local',
       timestamp: new Date().toISOString(),
       node: process.version,
-      command: 'pnpm exec vitest run tests/p0 tests/p1 tests/p2',
+      command: 'pnpm exec vitest run tests/p0 tests/p1 tests/p2 tests/p3',
       schema,
       fixtures: ['payments', 'resource-pages', 'contract-cases'],
       database: process.env.TEST_DATABASE_URL ? 'PostgreSQL via pg' : 'PGlite (WASM)',

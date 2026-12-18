@@ -5,11 +5,11 @@ import { runNext, type Transaction, type Worker } from '../sync/scan.ts'
 import { webhook } from '../sync/inbox.ts'
 
 export type Dispatch = { actor: Principal; environment: Worker; eventKey: (connection: string) => Buffer }
-export function dispatcher(pool: pg.Pool, d: Dispatch) {
+export function workerTransaction(pool: pg.Pool, actor: Principal) {
   const tx: Transaction = async (fn) => {
     const client = await pool.connect()
     try {
-      return await inTransaction(client, d.actor, async (db) => {
+      return await inTransaction(client, actor, async (db) => {
         await db.query('set local role lake_worker')
         return fn(db)
       })
@@ -17,6 +17,10 @@ export function dispatcher(pool: pg.Pool, d: Dispatch) {
       client.release()
     }
   }
+  return tx
+}
+export function dispatcher(pool: pg.Pool, d: Dispatch) {
+  const tx = workerTransaction(pool, d.actor)
   return {
     async tick() {
       await tx((db) => probeNext(db, d.environment))

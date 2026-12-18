@@ -1,9 +1,9 @@
-import { contentDigest, type ObjectStore } from '../storage/contract.js'
-import type { Sql } from '../db/transaction.js'
-import { resolveIdentity, counter, type SourceEpoch } from './identity.js'
-import { setAccess, type Policy } from './access.js'
-import type { Change } from './normalize.js'
-import { instant } from './validate.js'
+import { contentDigest, type ObjectStore } from '../storage/contract.ts'
+import type { Sql } from '../db/transaction.ts'
+import { resolveIdentity, counter, type SourceEpoch } from './identity.ts'
+import { setAccess, type Policy } from './access.ts'
+import type { Change } from './normalize.ts'
+import { instant } from './validate.ts'
 
 // Called by core in the transaction owning the revision. Do not swallow write failures.
 export async function appendVersion(

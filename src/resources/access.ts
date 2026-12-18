@@ -1,8 +1,8 @@
-import type { Sql } from '../db/transaction.js'
-import { counter, type ResourceRef, type SourceEpoch } from './identity.js'
-import type { Row } from '../sources/contract.js'
-import { digest } from './normalize.js'
-import { instant } from './validate.js'
+import type { Sql } from '../db/transaction.ts'
+import { counter, type ResourceRef, type SourceEpoch } from './identity.ts'
+import type { Row } from '../sources/contract.ts'
+import { digest } from './normalize.ts'
+import { instant } from './validate.ts'
 
 // Resolved by core after grant/source verification. Adapter references never specify readers.
 export type Policy =

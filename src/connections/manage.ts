@@ -126,6 +126,7 @@ export type Catalog = {
   fields: string[]
   filters: string[]
   estimatedRows?: number
+  mandatory?: string[]
   kind: string
 }[]
 export async function preview(db: Sql, p: Proposal) {
@@ -152,6 +153,7 @@ export async function preview(db: Sql, p: Proposal) {
     const part = c.catalog.find((v) => v.partition === s.partition)
     check(
       part &&
+        (part.mandatory ?? []).every((f) => s.fields.includes(f)) &&
         s.fields.every((f) => part.fields.includes(f)) &&
         (!s.filterId || part.filters.includes(s.filterId)),
     )

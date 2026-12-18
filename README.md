@@ -1,6 +1,8 @@
 # Context Lake
 
-**[P2 · Kết nối và điều phối đồng bộ](docs/phases/P2-run.md)** · Đã có luồng quản trị, hàng đợi và worker mô phỏng. Chưa kết nối ServiceNow thật. G2 còn chờ duyệt độc lập.
+**[P3 · Nhập File và metadata ServiceNow](docs/phases/P3-run.md)** · Đã kiểm thử File trên PostgreSQL và ServiceNow bằng dữ liệu mô phỏng. G3 còn chờ kiểm chứng trên instance thử và duyệt độc lập. Graph Explorer vẫn đọc tệp cục bộ.
+
+**[P2 · Kết nối và điều phối đồng bộ](docs/phases/P2-run.md)** · Đã có luồng quản trị, hàng đợi và worker mô phỏng. G2 còn chờ duyệt độc lập.
 
 [Lưu trữ và vòng đời trước P2](docs/phases/P1.5.md) · P1.5 đã có kho object cục bộ, chống trùng phiên bản và lịch sử quyền theo revision. [Kết quả kiểm tra](docs/phases/P1-run.md)
 

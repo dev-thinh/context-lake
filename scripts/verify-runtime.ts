@@ -1,7 +1,7 @@
 import { verifySync } from './verify-sync.ts'
 // Disposable PostgreSQL only. Uses temporary logins and a synthetic issuer.
 import { randomBytes, generateKeyPairSync, randomUUID, sign } from 'node:crypto'
-import { mkdtemp, rmdir, mkdir, writeFile, chmod } from 'node:fs/promises'
+import { mkdtemp, rm, mkdir, writeFile, chmod } from 'node:fs/promises'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
 import pg from 'pg'
@@ -102,6 +102,23 @@ try {
   )
 } finally {
   for (const table of [
+    'uploads',
+    'documents',
+    'source_grants',
+    'memberships',
+    'outbox',
+    'heads',
+    'declarations',
+    'lexemes',
+    'aliases',
+    'field_objects',
+    'remote_objects',
+    'object_gc',
+    'revision_acl',
+    'resource_versions',
+    'resource_acl',
+    'resources',
+    'publications',
     'reservations',
     'sync_events',
     'sync_parts',
@@ -121,5 +138,5 @@ try {
     await db.query('delete from lake.' + table + ' where tenant_id=$1', [tenantId])
   for (const user of logins) await db.query('drop role ' + user)
   await db.end()
-  await rmdir(root)
+  await rm(root, { recursive: true, force: true })
 }

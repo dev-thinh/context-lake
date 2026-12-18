@@ -1,3 +1,4 @@
+import { remoteRead, type Generation } from './s3.ts'
 import type { Sql } from '../db/transaction.ts'
 import { localStore, readLegacy } from './local.ts'
 import { contentDigest, type ObjectStore } from './contract.ts'
@@ -19,10 +20,16 @@ export async function readBlob(
   try {
     const lookup = async () =>
       (
-        await db.query<{ digest: string; tenant: string; version_id: string; scoped: boolean }>(
+        await db.query<{
+          digest: string
+          tenant: string
+          version_id: string
+          scoped: boolean
+          remote: Generation | null
+        }>(
           `
       select current_setting('lake.tenant_id')::uuid as tenant,o.version_id,o.digest,
-        jsonb_typeof(v.fields->$6::text)='object' as scoped
+        jsonb_typeof(v.fields->$6::text)='object' as scoped,(select row_to_json(b) from lake.remote_ref($1,$2,$3,$4,$5,$6) b) as remote
       from lake.object_ref($1,$2,$3,$4,$5,$6) o join lake.read_resource($1,$2,$3,$4,$5) v using(version_id)`,
           [ref.workspace, ref.source, ref.epoch, ref.resource, ref.revision, ref.field],
         )
@@ -31,8 +38,9 @@ export async function readBlob(
     if (!row || !/^[a-f0-9]{64}$/.test(row.digest)) throw Error()
     const scope = { tenant: row.tenant, source: ref.source, epoch: ref.epoch }
     const store = typeof root === 'string' ? localStore(root) : root
-    const bytes =
-      !row.scoped && typeof root === 'string'
+    const bytes = row.remote
+      ? await remoteRead(row.remote, row.digest)
+      : !row.scoped && typeof root === 'string'
         ? await readLegacy(root, row.tenant, row.digest)
         : await store.get(scope, row.digest)
     if (contentDigest(bytes) !== row.digest) throw Error('digest_mismatch')

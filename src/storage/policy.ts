@@ -16,6 +16,7 @@ export function externalize(spec: StoragePolicy & { alias?: boolean }, value: un
     throw Error('invalid_storage')
   if (mode === 'reference' && (typeof value !== 'string' || spec.verifyReference?.(value) !== true))
     throw Error('invalid_reference')
+  if (value === null && mode === 'object') return false
   const large = Buffer.byteLength(typeof value === 'string' ? value : JSON.stringify(value)) > limit
   const object = mode === 'object' || (large && mode === 'auto')
   if (object && (spec.alias || typeof value !== 'string' || /[\uD800-\uDFFF]/u.test(value)))

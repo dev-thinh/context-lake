@@ -1,0 +1,187 @@
+import { createHash } from 'node:crypto'
+import { Worker, parentPort, workerData } from 'node:worker_threads'
+import type { FileConnector } from '../sources/contract.ts'
+
+export const limit = 10 * 1024 * 1024
+const key = (s: string) => createHash('sha256').update(s).digest('hex')
+export function clean(s: string) {
+  if (
+    /[\u0000-\u0008\u000b\u000c\u000e-\u001f]|-----BEGIN [^\n]*PRIVATE KEY-----|\b(?:password|passwd|secret|client_secret|api[_-]?key|access_token|authorization)["']?\s*[:=]\s*\S|\bbearer\s+[\w.-]+/i.test(
+      s,
+    )
+  )
+    throw Error('sensitive_or_binary')
+}
+export function extension(name: string) {
+  if (!/^[^/\\\x00-\x1f]{1,150}\.(md|txt|json)$/i.test(name) || name.includes('..'))
+    throw Error('invalid_name')
+  return name.split('.').at(-1)!.toLowerCase()
+}
+export type Edge = { target: string; relation: string; locator: string }
+export type Section = {
+  id: string
+  body: string
+  heading: string
+  line: number
+  end: number
+  pointer: string
+  links: Edge[]
+}
+function parse(bytes: Uint8Array, name: string) {
+  const ext = extension(name)
+  if (bytes.length > limit) throw Error()
+  const text = new TextDecoder('utf-8', { fatal: true })
+    .decode(bytes)
+    .replace(/\r\n?/g, '\n')
+    .normalize('NFC')
+  clean(text)
+  if (!text.trim() || /^\s*(?:%PDF-|<!doctype\s+html|<html\b)/i.test(text)) throw Error()
+  const result: Section[] = []
+  const seen = new Map<string, number>()
+  const push = (body: string, line: number, end: number, heading = '', pointer = '', id?: string) => {
+    if (!body.trim()) return
+    if (result.length >= 2000 || Buffer.byteLength(body) > 512 * 1024 || heading.length > 512) throw Error()
+    const hash = key(body)
+    const n = seen.get(hash) ?? 0
+    seen.set(hash, n + 1)
+    result.push({ body, line, end, heading, pointer, id: id ?? hash + '-' + n, links: [] })
+  }
+  if (ext !== 'json') {
+    if (/^\s*[[{]/.test(text)) {
+      let json = false
+      try {
+        JSON.parse(text)
+        json = true
+      } catch {}
+      if (json) throw Error()
+    }
+    let start = 1,
+      heading = '',
+      block: string[] = []
+    function flush() {
+      push(block.join('\n'), start, start + block.length - 1, heading)
+      block = []
+    }
+    const lines = text.split('\n')
+    for (const [i, line] of lines.entries()) {
+      const h = ext === 'md' && /^#{1,6}\s+(.+)/.exec(line)
+      if (h) {
+        flush()
+        heading = h[1].trim()
+        continue
+      }
+      if (!line.trim()) {
+        flush()
+        continue
+      }
+      if (!block.length) start = i + 1
+      block.push(line)
+    }
+    flush()
+  } else {
+    const data = JSON.parse(text)
+    let count = 0
+    function visit(v: unknown, depth: number) {
+      if (++count > 100000 || depth > 32) throw Error()
+      if (typeof v === 'string') clean(v)
+      if (v && typeof v === 'object') for (const child of Object.values(v)) visit(child, depth + 1)
+    }
+    visit(data, 0)
+    if (!data || typeof data !== 'object') throw Error()
+    const graph = Object.hasOwn(data, 'nodes') || Object.hasOwn(data, 'edges')
+    const wrapper = Object.hasOwn(data, 'result')
+    const records = graph ? data.nodes : wrapper ? data.result : Array.isArray(data) ? data : [data]
+    if (!Array.isArray(records) || (graph && !Array.isArray(data.edges))) throw Error()
+    const ids = new Map<string, Section>()
+    function identity(v: unknown) {
+      if ((typeof v !== 'string' && !Number.isSafeInteger(v)) || !String(v).trim() || String(v).length > 256)
+        throw Error()
+      return String(v)
+    }
+    for (const [i, record] of records.entries()) {
+      if (!record || typeof record !== 'object' || Array.isArray(record)) throw Error()
+      const id = record.id ?? record.sys_id
+      const ref = id === undefined && !graph ? undefined : identity(id)
+      if (ref && ids.has(ref)) throw Error()
+      const pointer = graph ? '/nodes/' + i : wrapper ? '/result/' + i : Array.isArray(data) ? '/' + i : ''
+      const body = JSON.stringify(record)
+      clean(body)
+      push(body, 1, 1, '', pointer, ref ? 'id-' + key(ref) : undefined)
+      if (ref) ids.set(ref, result.at(-1)!)
+    }
+    if (graph)
+      for (const [i, edge] of data.edges.entries()) {
+        const from = ids.get(identity(edge.source ?? edge.from))
+        const to = identity(edge.target ?? edge.to)
+        const relation = edge.type ?? edge.relation ?? 'references'
+        if (
+          !from ||
+          typeof relation !== 'string' ||
+          !relation.trim() ||
+          relation.length > 100 ||
+          from.links.length >= 500
+        )
+          throw Error()
+        from.links.push({
+          target: ids.get(to)?.id ?? 'unresolved-' + key(to),
+          relation,
+          locator: '/edges/' + i,
+        })
+      }
+  }
+  if (!result.length) throw Error()
+  return result
+}
+if (workerData?.parser === 'lake-document-v1' && parentPort) {
+  try {
+    parentPort.postMessage(parse(workerData.bytes, workerData.name))
+  } catch {
+    parentPort.postMessage(null)
+  }
+}
+export async function isolated(bytes: Uint8Array, name: string, timeout = 5000): Promise<Section[]> {
+  if (bytes.length > limit) throw Error('too_large')
+  const thread = new Worker(new URL('./parse.ts', import.meta.url), {
+    workerData: { parser: 'lake-document-v1', bytes, name },
+    resourceLimits: { maxOldGenerationSizeMb: 96, stackSizeMb: 3 },
+    env: {},
+    execArgv: [],
+  })
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await new Promise((resolve, reject) => {
+      const fail = () => reject(Error('invalid_document'))
+      timer = setTimeout(fail, timeout)
+      thread.once('error', fail)
+      thread.once('exit', fail)
+      thread.once('message', (v) => (Array.isArray(v) ? resolve(v) : fail()))
+    })
+  } finally {
+    clearTimeout(timer)
+    await thread.terminate()
+  }
+}
+export const files: FileConnector = {
+  provider: 'file',
+  contractVersion: '1',
+  async *parse(input, name, signal) {
+    const chunks: Buffer[] = []
+    let size = 0
+    for await (const chunk of input) {
+      signal.throwIfAborted()
+      size += chunk.length
+      if (size > limit) throw Error('too_large')
+      chunks.push(Buffer.from(chunk))
+    }
+    const sections = await isolated(Buffer.concat(chunks), name)
+    for (const [ordinal, s] of sections.entries()) {
+      signal.throwIfAborted()
+      yield {
+        sectionKey: s.id,
+        locator: 'document/' + s.id + '#L' + s.line + '-L' + s.end,
+        text: s.body,
+        ordinal,
+      }
+    }
+  },
+}

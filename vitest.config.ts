@@ -20,6 +20,18 @@ const evidence: Reporter = {
         JSON.stringify({ reason, errors: errors.length, files: sync }, null, 2) + '\n',
       )
     }
+    const publication = files.filter((f) => f.file.includes('tests/p3/'))
+    if (publication.length) {
+      await mkdir('artifacts/p3', { recursive: true })
+      await writeFile(
+        'artifacts/p3/results.json',
+        JSON.stringify(
+          { reason, errors: errors.length, files: publication, liveInstance: 'not tested by fixtures' },
+          null,
+          2,
+        ) + '\n',
+      )
+    }
     const foundation = files.filter((f) => f.file.includes('tests/p0/'))
     if (foundation.length) {
       await mkdir('artifacts/p0', { recursive: true })

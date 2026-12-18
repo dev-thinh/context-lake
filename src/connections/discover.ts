@@ -19,27 +19,34 @@ export type Environment = {
   origins: OriginPolicy
   clock: Core['clock']
   // Trusted module owns transport. Never follow redirects. Resolve the exact pinned origin only.
-  open(binding: {
-    origin: string
-    tenant: string
-    connection: string
-    version: string
-    ref: string
-    redirect: 'error'
-  }): Promise<Registration>
+  open(
+    binding: {
+      origin: string
+      tenant: string
+      connection: string
+      version: string
+      ref: string
+      redirect: 'error'
+    },
+    budget?: WireBudget,
+  ): Promise<Registration>
   catalog: Catalog
 }
-export async function open(c: Connection, env: Environment) {
+export type WireBudget = { before: () => Promise<number>; charge: (bytes: number) => void }
+export async function open(c: Connection, env: Environment, budget?: WireBudget) {
   const { origin, container } = allowed(c.origin, env.origins)
   check(container === c.external_container_id && c.secret_ref.startsWith('vault://' + c.tenant_id + '/'))
-  const entry = await env.open({
-    origin,
-    tenant: c.tenant_id,
-    connection: c.connection_id,
-    version: c.config_version,
-    ref: c.secret_ref,
-    redirect: 'error',
-  })
+  const entry = await env.open(
+    {
+      origin,
+      tenant: c.tenant_id,
+      connection: c.connection_id,
+      version: c.config_version,
+      ref: c.secret_ref,
+      redirect: 'error',
+    },
+    budget,
+  )
   check(entry.adapter.provider === c.provider)
   return entry
 }

@@ -43,6 +43,26 @@ export async function verifySync(tenantId: string, actorId: string, token: strin
       }
       throw Error('operation_timeout')
     }
+    const upload = async (key: string) => {
+      const body = new FormData()
+      body.set('file', new Blob([('needle ' + ' '.repeat(262135) + '\n\n').repeat(24)]), 'demo.txt')
+      return fetch('http://127.0.0.1:' + address.port + '/v1/documents', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + token, 'x-tenant-id': tenantId, 'idempotency-key': key },
+        body,
+      })
+    }
+    const replies = await Promise.all([upload('first'), upload('second')])
+    assert.equal(replies.filter((r) => r.status === 202).length, 1)
+    const { operation_id, document_id } = await replies.find((r) => r.ok)!.json()
+    for (let j = 0; j < 80; j++) {
+      const op = await request('/v1/operations/' + operation_id)
+      if (op.state === 'complete') break
+      assert.equal(op.state, 'queued')
+      await new Promise((resolve) => setTimeout(resolve, 150))
+    }
+    assert.equal((await request('/v1/documents/' + document_id + '/search?q=needle')).items.length, 24)
+    console.log('PASS P3 concurrent 6 MiB uploads and private search')
     const { workspace_id } = await request('/workspaces', { name: 'Fixture' })
     const { connection_id } = await request('/connections', {
       provider: 'servicenow',
