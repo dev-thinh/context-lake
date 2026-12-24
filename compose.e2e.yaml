@@ -1,0 +1,17 @@
+# Only disposable Playwright projects use these mounts.
+services:
+  postgres:
+    volumes:
+      - type: tmpfs
+        target: /var/lib/postgresql/data
+        tmpfs:
+          size: 536870912
+  app:
+    environment:
+      TEST_E5: "1"
+      npm_config_store_dir: /lake/node_modules/.pnpm-store
+    volumes:
+      - type: tmpfs
+        target: /private
+      - type: tmpfs
+        target: /root/.cache

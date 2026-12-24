@@ -1,0 +1,32 @@
+services:
+  verify:
+    image: node:24.19.0-bookworm-slim
+    working_dir: /lake
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set a disposable test password}
+      CI: "true"
+    volumes:
+      - ./apps:/lake/apps:ro
+      - ./src:/lake/src:ro
+      - ./tests:/lake/tests:ro
+      - ./scripts:/lake/scripts:ro
+      - ./db:/lake/db:ro
+      - ./contracts:/lake/contracts:ro
+      - ./docs:/lake/docs:ro
+      - ./explorer:/lake/explorer:ro
+      - ./Graph-Explorer.html:/lake/Graph-Explorer.html:ro
+      - ./README.md:/lake/README.md:ro
+      - ./package.json:/lake/package.json:ro
+      - ./pnpm-lock.yaml:/lake/pnpm-lock.yaml:ro
+      - ./tsconfig.json:/lake/tsconfig.json:ro
+      - ./vitest.config.ts:/lake/vitest.config.ts:ro
+      - ./artifacts:/lake/artifacts
+      - verify_modules:/lake/node_modules
+      - verify_cache:/root/.cache
+    entrypoint: ["sh", "/lake/scripts/verify-linux.sh"]
+volumes:
+  verify_modules:
+  verify_cache:
