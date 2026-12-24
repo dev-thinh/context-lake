@@ -10,7 +10,7 @@ Thứ tự giải quyết mâu thuẫn khi triển khai:
 
 1. Giới hạn truy cập, xóa, ngân sách và điều kiện an toàn trong [security](security.md) và [cost](cost.md) luôn áp dụng. Nếu không xác định được quyền thì chặn.
 2. [Đặc tả](specification.md) quyết định hành vi. [OpenAPI](contracts/openapi.json), [MCP](contracts/mcp-tools.json) và [job](contracts/jobs.schema.json) quyết định định dạng truyền. SDK quyết định quyền và năng lực adapter. Sửa mâu thuẫn ở contract và test trước khi sinh client.
-3. [Mô hình dữ liệu](data-model.md) và [DDL](contracts/schema.sql) là cơ sở viết migration theo từng phase. Không chạy nguyên schema rồi áp lại migration trùng. Lịch sử đã deploy chỉ sửa bằng migration mới.
+3. Đối chiếu [mô hình dữ liệu](data-model.md) với [migration](../db/migrations). Khi thay đổi cấu trúc đã triển khai, thêm migration mới.
 4. Task là đơn vị bàn giao. Chỉ chuyển cổng khi đạt tiêu chí trong [kiểm thử](testing.md). Không lấy ngưỡng minh họa làm kết quả đo.
 
 ## 2. Baseline kỹ thuật được chọn

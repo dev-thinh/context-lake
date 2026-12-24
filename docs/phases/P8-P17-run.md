@@ -1,6 +1,6 @@
 # P8–P17 · Hướng dẫn sử dụng và vận hành bản nâng cấp
 
-[Chỉ mục](../README.md) · [Khởi động cục bộ](P6-run.md) · [Đánh giá kỹ thuật](../graph-retrieval-review.md) · [Kế hoạch](../superpowers/plans/2026-12-20-context-lake.md)
+[Chỉ mục](../README.md) · [Khởi động cục bộ](P6-run.md) · [Đánh giá kỹ thuật](../graph-retrieval-review.md)
 
 Áp dụng cho ứng dụng web chạy cùng PostgreSQL. Bản HTML ngoại tuyến có [hướng dẫn riêng](../content-graph.md). P8–P17 là các nhóm thay đổi sau P7. Kết quả kiểm thử bên dưới chỉ xác nhận phạm vi đã chạy.
 

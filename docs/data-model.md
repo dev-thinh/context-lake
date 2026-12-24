@@ -2,7 +2,7 @@
 
 Xem [migration 078–084](phases/P8-P17-run.md) cho cấu trúc đang triển khai. `projection_changes` ghi nhận thay đổi theo nguồn. `local_edges` lưu cặp ứng viên theo phiên bản. `label_index` lưu dữ liệu nhãn để thu hẹp ứng viên. Khi trả kết quả vẫn phải kiểm tra trường được đọc.
 
-[Chỉ mục](README.md) · [DDL tham chiếu](contracts/schema.sql) · [Đồ thị](graph.md) · [Xử lý](processing.md) · [Tiếp nhận](ingestion.md) · [Truy vấn](retrieval.md)
+[Chỉ mục](README.md) · [Migration](../db/migrations) · [Đồ thị](graph.md) · [Xử lý](processing.md) · [Tiếp nhận](ingestion.md) · [Truy vấn](retrieval.md)
 
 PostgreSQL giữ danh tính, quyền, lịch sử, FTS, vector, hàng đợi và con trỏ xuất bản. Kho đối tượng riêng giữ tệp theo chính sách lưu trữ. Một lần đọc có thể dùng nhiều nguồn. Mỗi nguồn có lịch đồng bộ và thứ tự xuất bản riêng.
 
@@ -126,16 +126,9 @@ Từ một trích dẫn, phải lần được snapshot → source và epoch →
 Xem [quy trình nhập](ingestion.md), [quy tắc đọc](retrieval.md), [phân quyền](security.md) và [kiểm thử](testing.md).
 
 
-## 7. Phạm vi DDL tham chiếu
+## 7. Cấu trúc PostgreSQL
 
-[contracts/schema.sql](contracts/schema.sql) mô tả lõi PostgreSQL trên cơ sở dữ liệu trống có gói pgvector và btree_gist trong schema public được quản trị. Tệp chạy một lần trong transaction, không tạo tài khoản, cấp quyền hay nạp dữ liệu. Dùng môi trường thử cô lập. Đây là tài liệu thiết kế, chưa phải bộ triển khai production.
-
-| Khác biệt so với mô hình logic | Quy ước triển khai |
-|---|---|
-| Con trỏ và quyền | source_heads lưu epoch và hai con trỏ. NULL tương ứng chưa publish. tenants giữ authz_version. Đọc ACL có acl_version lớn nhất rồi kiểm tra trạng thái, hạn và policy, không tìm bản verified cũ hơn để thay thế |
-| Cạnh | Chèn edges trước, edge_evidence sau trong cùng transaction. FK hoãn kiểm tra anchor_no lúc commit. Xóa bằng chứng cuối cùng phải xóa cả khẳng định hoặc gắn lại chứng cứ hợp lệ. Dịch vụ kiểm tra đủ dependency và bằng chứng theo loại |
-| Tìm kiếm | GIN simple chỉ bao phủ thân đoạn. Tiêu đề và trọng số theo lần xuất hiện do truy vấn xử lý. profile là ID bất biến bao hàm model, phiên bản và chiều. Bảng vector chỉ nhận profile 384 chiều, gắn theo occurrence để cùng văn bản ở hai heading có thể dùng hai đầu vào |
-| Điều phối | Job và outbox có khóa nhận việc. Dịch vụ chịu trách nhiệm kiểm tra lease, fencing token, trạng thái chuyển tiếp, revision nền, tính liên tục, mốc enrichment tương thích và coverage trước khi đổi con trỏ |
+Các [migration](../db/migrations) xác định cấu trúc hiện hành. Dùng [trình chạy migration](../src/db/migrate.ts) qua `pnpm db:init` trên database thử nghiệm biệt lập. Mỗi thay đổi sau triển khai cần một migration mới.
 
 **Ranh giới quyền.** Trong transaction mới, backend xác thực rồi đặt hai tham số bằng set_config('lake.tenant_id', $1, true) và set_config('lake.actor_id', $2, true). Không nhận giá trị này từ tham số tùy ý của client. Kết thúc transaction trước khi trả connection về pool. Chính sách RLS kiểm tra tenant và yêu cầu có actor, không xác thực người gọi có quyền tự đặt hai biến. Không cho người dùng chạy SQL bằng vai trò dịch vụ. Vai trò runtime không là owner, superuser hay BYPASSRLS. Ràng buộc cả SELECT và WITH CHECK trên từng bảng bổ sung. Áp kiểm tra grant, membership, quyền nguồn, ACL trường và nội dung lịch sử tại đường đọc được kiểm soát.
 

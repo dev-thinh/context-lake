@@ -29,7 +29,7 @@ Các chương thiết kế và kế hoạch mô tả mục tiêu. Đọc các h�
 | Graph hiển thị dữ liệu nào? | [Đồ thị nội dung và UI](content-graph.md) | Phân biệt tài nguyên, mục tài liệu, trường, quan hệ có bằng chứng và lớp riêng |
 | Thêm một tích hợp mới thế nào? | [SDK](connectors/sdk.md), [Connection Manager](connectors/management.md) và [ServiceNow](connectors/servicenow.md) | Capability, giới hạn egress, credential, khám phá, phê duyệt và adapter |
 | Khi nào sinh quan hệ và vector? | [Dựng đồ thị](graph.md) và [chia đoạn, embedding](processing.md) | Phân giải thực thể, bằng chứng, cập nhật tối thiểu, chi phí |
-| Có thể kiểm tra interface nào? | [Hợp đồng](contracts/README.md), [REST](contracts/openapi.json), [MCP](contracts/mcp-tools.json), [job](contracts/jobs.schema.json), [DDL](contracts/schema.sql) | Dữ liệu trao đổi, lỗi và các ràng buộc DB có thể kiểm tra |
+| Có thể kiểm tra interface nào? | [Hợp đồng](contracts/README.md), [REST](contracts/openapi.json), [MCP](contracts/mcp-tools.json), [job](contracts/jobs.schema.json), [DDL](../db/migrations) | Dữ liệu trao đổi, lỗi và các ràng buộc DB có thể kiểm tra |
 | Xây các thành phần nào? | [Kiến trúc và ADR](architecture.md), [mô hình dữ liệu](data-model.md) | Ranh giới module, bảng, khóa, version, chỉ mục và transaction |
 | Cập nhật nhiều nguồn thế nào? | [Connector và đồng bộ](ingestion.md) | Giao diện adapter, checkpoint, webhook, quét bù, xóa và phục hồi |
 | Truy vấn đúng phiên bản ra sao? | [Retrieval và graph](retrieval.md), [API và MCP](api.md) | Chọn snapshot, coverage, tìm kiếm, impact, bằng chứng và lỗi |

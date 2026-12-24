@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Context Lake
 
-Sau P7, xem [hướng dẫn P8–P17](P8-P17-run.md) và [kế hoạch nâng cấp](../superpowers/plans/2026-12-20-context-lake.md).
+Sau P7, xem [hướng dẫn P8–P17](P8-P17-run.md).
 
 [Bộ tài liệu](../README.md) · [Đặc tả sản phẩm](../specification.md) · [Kiến trúc](../architecture.md) · [Hợp đồng API](../api.md)
 

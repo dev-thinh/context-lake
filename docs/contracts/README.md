@@ -6,10 +6,10 @@
 
 | Tệp | Bên tạo và bên nhận | Cách kiểm chứng |
 |---|---|---|
-| [openapi.json](openapi.json) | HTTP server và client web | OpenAPI 3.1.1, 67 đường dẫn tương đối dưới /v1, 95 thao tác. DTO được tham chiếu bằng tên schema |
+| [openapi.json](openapi.json) | HTTP server và client web | OpenAPI 3.1.1, đường dẫn tương đối dưới /v1. DTO được tham chiếu bằng tên schema |
 | [mcp-tools.json](mcp-tools.json) | MCP server và agent chỉ đọc | Danh mục năm tool, inputSchema và outputSchema độc lập, endpoint /mcp |
 | [jobs.schema.json](jobs.schema.json) | Producer outbox và worker | Draft 2020-12, schema_version dạng chuỗi. Năm biến thể có phân biệt kiểu. Không chuyển credential qua payload |
-| [schema.sql](schema.sql) | Người thiết kế DB và tác giả migration | DDL tham chiếu trên DB trống với pgvector và btree_gist. Xem phạm vi còn lại ở [data model](../data-model.md) |
+| [Migration PostgreSQL](../../db/migrations) | Người thiết kế DB và tác giả migration | Lịch sử thay đổi cấu trúc DB. Xem [mô hình dữ liệu](../data-model.md) |
 
 Xem [thay đổi về bằng chứng và ticket](../api.md) khi nâng cấp client hỏi đáp. Ví dụ ID rút gọn chỉ minh họa wire format. Dữ liệu đầu vào sau parse cần kiểm tra nghiệp vụ và quyền phía server. OpenAPI không mô tả hết tính hợp lệ của token, quan hệ chéo trường, xác minh nội dung tệp, quota, SSRF hay khả năng thực tế của từng connector.
 
@@ -32,7 +32,7 @@ Xem [thay đổi về bằng chứng và ticket](../api.md) khi nâng cấp clie
 2. P0 thêm công cụ lint OpenAPI đầy đủ và xác thực JSON Schema vào CI, khóa phiên bản công cụ. P1 kiểm tra SDK bằng provider giả. P2 thử request lặp, job sai schema và quyền bị thu hồi. P3 thử endpoint ngoài trong sandbox được cấp quyền.
 3. P6 sinh kiểu client từ schema đã duyệt. So DTO trên wire với schema cho cả lỗi và thành công, kiểm tra quyền độc lập với validator. Chạy lại contract giữa REST và MCP. Không suy ra từ schema rằng dữ liệu đã an toàn để ghi log.
 4. Khi thay đổi, chạy cả client cũ theo ma trận tương thích. Vì input đóng bằng additionalProperties, phải phát hành server chấp nhận trước khi client gửi thuộc tính mới. Nếu client cũ kiểm tra output đóng thì mở phiên bản mới hoặc thương lượng schema trước. Không phát producer job mới trước khi consumer hỗ trợ. Giữ bộ giải mã cũ cho tới khi đã xử lý hết việc còn lại.
-5. Schema SQL dành cho database thử nghiệm biệt lập. Không dùng tài khoản owner cho đường đọc. Tách migration và bổ sung các bảng kiểm soát, grant, ACL, quyền role, retention và index theo phase. Bắt buộc thử lại trên PostgreSQL mục tiêu trước khi phát hành.
+5. Kiểm tra migration trên PostgreSQL biệt lập bằng `pnpm db:init`. Chạy lần thứ hai để kiểm tra khả năng chạy lại. Dùng role riêng cho đường đọc.
 
 ## 3. Những quyết định cần môi trường thực
 
