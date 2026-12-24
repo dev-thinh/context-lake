@@ -1,12 +1,15 @@
 import { verify, createPublicKey } from 'node:crypto'
 
 export type Trust = { issuer: string; audience: string; publicKey: string }
+const keys = new WeakMap<Trust, { pem: string; key: ReturnType<typeof createPublicKey> }>()
 export function authenticate(token: string, trust: Trust) {
   try {
     const [header, payload, sig, ...extra] = token.split('.')
     const decode = (s: string) => JSON.parse(Buffer.from(s, 'base64url').toString())
     const h = decode(header)
-    const key = createPublicKey(trust.publicKey)
+    const cached = keys.get(trust)
+    const key = cached?.pem === trust.publicKey ? cached.key : createPublicKey(trust.publicKey)
+    if (cached?.key !== key) keys.set(trust, { pem: trust.publicKey, key })
     if (
       !trust.issuer ||
       !trust.audience ||

@@ -1,3 +1,4 @@
+import { reserve, settle } from '../usage/ledger.ts'
 import { publicationStore } from '../storage/s3.ts'
 import { randomUUID } from 'node:crypto'
 import { open, unlink } from 'node:fs/promises'
@@ -77,19 +78,33 @@ export async function admit(
           ])
         ).rows[0]
       : undefined
-  if (r.doc && !old) check(doc && String(doc.revision) === r.match)
+  if (r.doc && !old) {
+    if (!doc) throw Error('NOT_FOUND')
+    if (String(doc.revision) !== r.match) throw Error('VERSION_CONFLICT')
+  }
   const used = (
     await db.query(`select (select coalesce(sum(bytes),0) from lake.documents where not deleted) used,
  (select count(*) from lake.documents where not deleted and revision>0) files,
  coalesce(sum(bytes),0) pending,count(*) jobs from lake.uploads where state='queued' and not deleting`)
   ).rows[0]
   const free = quota - Number(used.used) - Number(used.pending)
-  if (!old && !r.remove)
-    check(
-      Number(used.jobs) < 8 &&
-        (r.doc || Number(used.files) + Number(used.jobs) < 100) &&
-        r.size <= free + 65536,
-    )
+  if (
+    !old &&
+    !r.remove &&
+    (Number(used.jobs) >= 8 ||
+      (!r.doc && Number(used.files) + Number(used.jobs) >= 100) ||
+      r.size > free + 65536)
+  )
+    throw Error('QUOTA_EXCEEDED')
+  if (!old && !r.remove) {
+    await reserve(db, {
+      key: 'upload:' + operation_id,
+      actor: owner,
+      unit: 'upload_bytes',
+      amount: r.size,
+      input: hash([owner, r.key]),
+    })
+  }
   const payload = r.remove ? { name: '', title: '', bytes: Buffer.alloc(0) } : await receive()
   const { name, title, bytes } = payload
   if (!r.remove) {
@@ -105,10 +120,11 @@ export async function admit(
   }
   const stamp = hash([r.doc ?? null, r.match ?? null, !!r.remove, fingerprint(payload)])
   if (old) {
-    check(old.fingerprint === stamp)
+    if (old.fingerprint !== stamp) throw Error('IDEMPOTENCY_CONFLICT')
     return { document_id: String(old.document_id), operation_id: String(old.operation_id) }
   }
-  check(r.remove || bytes.length <= free)
+  if (!r.remove && bytes.length > free) throw Error('QUOTA_EXCEEDED')
+  if (!r.remove) await settle(db, 'upload:' + operation_id, bytes.length)
   if (!r.doc) {
     await db.query("insert into lake.workspaces(tenant_id,workspace_id,name) values($1,$2,'Personal')", [
       tenant,
@@ -231,12 +247,15 @@ async function commitJob(db: Sql, j: Job, root: string) {
   )
   if (j.deleting) await db.query("update lake.sources set status='retired' where source_id=$1", [sourceId])
 }
-export async function processFile(tx: Transaction, root: string) {
+export async function processFile(tx: Transaction, root: string, deleting?: boolean) {
   const done = await tx(async (db) => {
     const j = (
-      await db.query<Job>(`select u.*,d.revision,d.source_id from lake.uploads u join lake.documents d using(tenant_id,document_id,owner_id)
+      await db.query<Job>(
+        `select u.*,d.revision,d.source_id from lake.uploads u join lake.documents d using(tenant_id,document_id,owner_id)
  join lake.principals p on p.tenant_id=d.tenant_id and p.principal_id=d.owner_id
- where u.state='queued' and (u.deleting or (not d.deleted and not p.locked)) order by u.created_at limit 1 for update of d,u skip locked`)
+ where u.state='queued' and ($1::boolean is null or u.deleting=$1) and (u.deleting or (not d.deleted and not p.locked)) order by u.deleting desc,u.created_at limit 1 for update of d,u skip locked`,
+        [deleting],
+      )
     ).rows[0]
     if (!j) return
     const cancelled = j.deleting

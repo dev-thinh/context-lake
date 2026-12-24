@@ -23,6 +23,9 @@ export async function audit(
     | 'pause'
     | 'remove'
     | 'approve'
+    | 'preview'
+    | 'impact'
+    | 'reject'
     | 'refresh'
     | 'cancel',
   allowed = true,

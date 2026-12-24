@@ -62,12 +62,27 @@ function parse(bytes: Uint8Array, name: string) {
       push(block.join('\n'), start, start + block.length - 1, heading)
       block = []
     }
+    const headings: string[] = []
+    let openFence = ''
     const lines = text.split('\n')
     for (const [i, line] of lines.entries()) {
-      const h = ext === 'md' && /^#{1,6}\s+(.+)/.exec(line)
+      const mark = ext === 'md' && /^ {0,3}(```+|~~~+)/.exec(line)?.[1]
+      if (openFence || mark) {
+        if (!openFence) {
+          flush()
+          start = i + 1
+          openFence = mark || ''
+        } else if (mark && mark.startsWith(openFence) && line.trim() === mark) openFence = ''
+        block.push(line)
+        if (!openFence) flush()
+        continue
+      }
+      const h = ext === 'md' && /^ {0,3}(#{1,6})\s+(.+)/.exec(line)
       if (h) {
         flush()
-        heading = h[1].trim()
+        headings.length = h[1].length - 1
+        headings.push(h[2].trim())
+        heading = headings.filter(Boolean).join(' / ')
         continue
       }
       if (!line.trim()) {
@@ -79,16 +94,9 @@ function parse(bytes: Uint8Array, name: string) {
     }
     flush()
     if (ext === 'md') {
-      let fence = ''
       for (const section of result) {
+        if (/^ {0,3}(```+|~~~+)/.test(section.body)) continue
         for (const [offset, value] of section.body.split('\n').entries()) {
-          const mark = /^\s*(```+|~~~+)/.exec(value)?.[1]
-          if (mark) {
-            if (!fence) fence = mark
-            else if (mark.startsWith(fence)) fence = ''
-            continue
-          }
-          if (fence) continue
           const line = value.replace(/`[^`]*`/g, (s) => ' '.repeat(s.length))
           for (const match of line.matchAll(/(?<![!\\])\[[^\]\n]{0,512}\]\(([^\s()]{1,512})\)/g)) {
             let target = match[1]
@@ -114,6 +122,18 @@ function parse(bytes: Uint8Array, name: string) {
     }
   } else {
     const data = JSON.parse(text)
+    // JSON.parse accepts duplicate keys, which would make a Pointer ambiguous.
+    const objects: Set<string>[] = []
+    for (const [token] of text.matchAll(/[{}]|"(?:[^"\\]|\\.)*"(?:\s*:)?/g)) {
+      if (token === '{') objects.push(new Set())
+      else if (token === '}') objects.pop()
+      else if (token.endsWith(':')) {
+        const name = JSON.parse(token.slice(0, -1))
+        const keys = objects.at(-1)!
+        if (keys.has(name)) throw Error()
+        keys.add(name)
+      }
+    }
     let count = 0
     function visit(v: unknown, depth: number) {
       if (++count > 100000 || depth > 32) throw Error()

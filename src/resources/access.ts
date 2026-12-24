@@ -15,6 +15,7 @@ export async function blockUnavailable(
   source: SourceEpoch,
   row: Extract<Row, { op: 'unavailable' }>,
 ) {
+  await db.query('select source_id from lake.sources where source_id=$1 for update', [source.sourceId])
   const result = await db.query<{ resource_id: string }>(
     `select resource_id from lake.resources
     where source_id=$1 and epoch=$2 and kind=$3 and external_id=$4 and retired_at is null for update`,
@@ -40,6 +41,8 @@ export async function setAccess(db: Sql, ref: ResourceRef, policy: Policy) {
   const readers = Object.fromEntries(
     Object.entries(supplied).map(([actor, fields]) => [actor, [...new Set(fields)].sort()]),
   )
+  // Match the publish lock order before touching the resource or projection stamp.
+  await db.query('select source_id from lake.sources where source_id=$1 for update', [ref.sourceId])
   const locked = await db.query(
     `select 1 from lake.resources where source_id=$1 and epoch=$2
     and resource_id=$3 and retired_at is null for update`,
