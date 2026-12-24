@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "context-lake": {
+      "type": "stdio",
+      "command": "docker",
+      "args": ["exec", "-i", "lake-personal-app-1", "node", "scripts/copilot-mcp.ts"],
+      "tools": ["*"]
+    }
+  }
+}
