@@ -5,6 +5,9 @@ import { admit, processFile } from '../../src/documents/upload.ts'
 import { snapshot } from '../../src/graph/visibility.ts'
 import { path, impact } from '../../src/graph/traverse.ts'
 import { rebuild } from '../../src/graph/rebuild.ts'
+import { analyzeTable } from '../../src/retrieval/tableAnalysis.ts'
+import type {Snapshot} from '../../src/context/resolve.ts'
+import {contract,validateResponse} from '../../src/http/validate.ts'
 import { localStore } from '../../src/storage/local.ts'
 import { registerSource } from '../../src/sources/registry.ts'
 import { publish, head, type Item } from '../../src/publish/commit.ts'
@@ -102,7 +105,7 @@ const rules = [
   { partition: 'sys_dictionary', fields: ['sys_id', 'sys_updated_on', 'name', 'element'] },
   {
     partition: 'sys_script',
-    fields: ['sys_id', 'sys_updated_on', 'name', 'collection', 'script', 'condition'],
+    fields: ['sys_id', 'sys_updated_on', 'name', 'collection', 'script', 'condition','filter_condition','template'],
   },
 ]
 const validUntil = '2099-01-01T00:00:00Z'
@@ -212,6 +215,36 @@ it('G4.3–4 separates DEV/TEST, checks script and target ACL, version changes, 
   expect(writes).toHaveLength(2)
   const devIds = g.nodes.filter((n) => n.source === dev.s.sourceId).map((n) => n.id)
   const edge = writes.find((e) => devIds.includes(e.from))!
+  const receiver = g.nodes.find((n) => n.kind === 'table' && n.source === dev.s.sourceId)!
+  await scope(q)
+  await q.query('savepoint receiver')
+  await setAccess(q, { ...dev.s, resourceId: receiver.id }, { state: 'blocked' })
+  expect((await read()).edges.some((e) => e.from === edge.from && e.method === 'ast')).toBe(false)
+  await q.query('rollback to receiver')
+  await q.query('insert into lake.source_epochs values ($1,$2,2)', [ids.t1, dev.s.sourceId])
+  await expect(rebuild(q, dev.s, '1', store)).rejects.toThrow('stale_revision')
+  // DEV no longer competes with TEST for the mapped alias once its epoch expires.
+  const remaining = (await read()).edges.filter((e) => e.relation === 'references')
+  expect(remaining).toHaveLength(1)
+  expect(devIds).not.toContain(remaining[0].to)
+  await q.query('rollback to receiver')
+  await q.query('reset role')
+  await q.query("update lake.connections set probe_hash='test' where connection_id=$1", [ids.cn])
+  await q.query(
+    `insert into lake.streams(tenant_id,source_id,epoch,connection_id,config_version,probe_hash,
+    fingerprint,approved_by,interval_ms,next_due,reconcile_at) values($1,$2,1,$3,1,'test','fp',$4,60000,0,0)`,
+    [ids.t1, dev.s.sourceId, ids.cn, ids.a],
+  )
+  for (const { partition } of rules)
+    await q.query(
+      `insert into lake.sync_parts(tenant_id,source_id,epoch,partition,fingerprint,coverage)
+      values($1,$2,1,$3,'fp',$4)`,
+      [ids.t1, dev.s.sourceId, partition, partition === 'sys_script' ? 'partial' : 'complete'],
+    )
+  const partial = await read(false)
+  expect(partial.gaps.some((g) => g.reason === 'coverage')).toBe(true)
+  expect(impact(partial, edge.to).status).toBe('incomplete')
+  await q.query('rollback to receiver')
   expect(edge.evidence).toHaveLength(2)
   expect(devIds).toContain(edge.to)
   expect(impact(g, edge.to).nodes).toContain(edge.from)
@@ -256,6 +289,38 @@ it('G4.3–4 separates DEV/TEST, checks script and target ACL, version changes, 
   const derived = inherited.edges.find((e) => e.from === edge.from && e.to === state.id)
   expect(derived?.relation).toBe('writes')
   expect(derived?.evidence[0].inheritance).toHaveLength(1)
+  await scope(q)
+  await q.query('savepoint filter_only')
+  const declarative=dev.item(2,'d',{name:'Filter only',collection:'incident',filter_condition:'stateISNOTEMPTY^EQ',template:'priority=1^EQ'})
+  declarative.policy={state:'verified',validUntil,readers:{
+    [ids.a]:['collection','name','filter_condition','template'],[ids.b]:['collection','name']}}
+  await dev.write('5',[declarative])
+  const projected=await read()
+  await scope(q)
+  await q.query('set local role lake_control')
+  const pin=JSON.stringify([{source_id:dev.s.sourceId,epoch:'1',published_revision:'6'}])
+  const focus=await q.query("select item from lake.table_analysis($1,$2,'incident')",[ids.payments,pin])
+  expect(focus.rows.map(r=>r.item)).toContainEqual({resolved:state.id,name:'task.state'})
+  const context={workspace_id:ids.payments,snapshot_id:'example',sources:JSON.parse(pin),warnings:[]} as unknown as Snapshot
+  const result=await analyzeTable(q,context,{table:'incident',fields:['state'],scenarios:[{current:{state:'1'}}]})
+  validateResponse(contract('POST','/graph/analyze'),200,result)
+  expect(result.counts.matched).toBe(1)
+  expect(result.objects[0].evaluations[0].filter).toBe(true)
+  expect(result.objects[0].links.map(e=>e.field)).toContain('task.state')
+  expect(result.objects[0].links.map(e=>e.field)).toContain('incident.priority')
+  const baseline={...context,sources:context.sources.map(n=>({...n,published_revision:'5'}))}
+  const difference=await analyzeTable(q,context,{table:'incident',fields:['state']},baseline)
+  expect(difference.changes?.changed).toBe(1)
+  const windowRows=await q.query("select item from lake.graph_window($1,$2,$3,1,null)",[ids.payments,pin,[state.id]])
+  expect(windowRows.rows.map(r=>r.item)).toContainEqual(expect.objectContaining({to:state.id,relation:'reads'}))
+  const links=projected.edges.filter(e=>e.from===edge.from && e.method==='ast')
+  expect(links.map(e=>e.relation).sort()).toEqual(['reads','writes'])
+  expect(links.find(e=>e.to===state.id)?.evidence[0].locator).toContain('#filter_condition@')
+  expect((await read(false,ids.b)).edges.some(e=>e.from===edge.from && e.method==='ast')).toBe(false)
+  await scope(q)
+  await rebuild(q,dev.s,'6',store,undefined,'business_rule')
+  expect(await read()).toEqual(projected)
+  await q.query('rollback to filter_only')
   const child = inherited.nodes.find((n) => n.label === 'incident' && n.source === dev.s.sourceId)!
   await scope(q)
   await setAccess(
