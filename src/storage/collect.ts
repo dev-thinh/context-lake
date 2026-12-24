@@ -6,6 +6,8 @@ import { localStore, privateStore } from './local.ts'
 
 // Run each step in its own committed worker transaction. A hold wins until actual collection.
 export async function retireObjects(db: Sql) {
+  // The restrictive cleanup policy applies the same hold and deadline as field_objects.
+  await db.query('delete from lake.chunks where source_id in (select source_id from lake.documents where deleted)')
   return (
     await db.query(`with removed as (
  delete from lake.field_objects f using lake.documents d,lake.sources s

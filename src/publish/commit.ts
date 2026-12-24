@@ -1,4 +1,6 @@
-import { indexVersion } from '../graph/publish.ts'
+import { batchVersions } from './batch.ts'
+import { indexVersions, type IndexEntry } from '../graph/publish.ts'
+import { indexChunkBatch } from '../chunking/publish.ts'
 import type { Sql } from '../db/transaction.ts'
 import type { Change } from '../resources/normalize.ts'
 import { appendVersion } from '../resources/versions.ts'
@@ -49,50 +51,62 @@ export async function publish(
     rev,
     base === '0' ? null : base,
   ])
-  const manifest = [],
-    tokens = [],
-    links = []
-  for (const { change, policy, edges } of items) {
-    const v = await appendVersion(db, s, rev, change, policy, store)
-    await indexVersion(
-      db,
-      v,
-      change.op === 'upsert' && policy?.state === 'verified'
-        ? { ...change.key, fields: change.fields, locator: change.proof.locator, readers: policy.readers }
-        : undefined,
-    )
-    manifest.push({
-      resource: v.resourceId,
-      version: v.versionId,
-      op: change.op,
-      input: change.hashes.input,
-      links: change.hashes.links,
-    })
-    const ref = { r: v.resourceId, v: v.versionId }
-    if (change.op !== 'upsert') continue
-    for (const [field, value] of Object.entries(change.fields)) {
-      if (typeof value === 'string' && value && !['links', 'location'].includes(field))
-        tokens.push({ ...ref, field, value })
+  const manifest = []
+  for (let offset = 0; offset < items.length; offset += 128) {
+    const group = items.slice(offset, offset + 128)
+    const indexed: IndexEntry[] = []
+    const saved = await batchVersions(db, s, rev, group)
+    const tokens = [],
+      links = []
+    for (const item of group) {
+      const { change, policy, edges } = item
+      const bulk = saved.get(item)
+      const v = bulk ?? (await appendVersion(db, s, rev, change, policy, store))
+      manifest.push({
+        resource: v.resourceId,
+        version: v.versionId,
+        op: change.op,
+        input: change.hashes.input,
+        links: change.hashes.links,
+      })
+      const ref = { r: v.resourceId, v: v.versionId }
+      if (change.op === 'upsert') {
+        for (const edge of edges ?? []) {
+          check(Object.hasOwn(change.fields, edge.field))
+          links.push({ ...ref, ...edge })
+        }
+      }
+      if (bulk?.reused) continue
+      indexed.push({
+        ref: v,
+        input:
+          change.op === 'upsert' && policy?.state === 'verified'
+            ? { ...change.key, fields: change.fields, locator: change.proof.locator, readers: policy.readers }
+            : undefined,
+      })
+      if (change.op !== 'upsert') continue
+      for (const [field, value] of Object.entries(change.fields)) {
+        if (typeof value === 'string' && value && !['links', 'location'].includes(field))
+          tokens.push({ ...ref, field, value })
+      }
     }
-    for (const edge of edges ?? []) {
-      check(Object.hasOwn(change.fields, edge.field))
-      links.push({ ...ref, ...edge })
-    }
-  }
-  if (tokens.length)
-    await db.query(
-      `insert into lake.lexemes
+    await indexVersions(db, s, indexed)
+    await indexChunkBatch(db, s, indexed)
+    if (tokens.length)
+      await db.query(
+        `insert into lake.lexemes
  select $1,$2,$3,r,v,field,to_tsvector('simple',value) from jsonb_to_recordset($4) x(r uuid,v uuid,field text,value text)
  on conflict do nothing`,
-      [tenant, ...args, JSON.stringify(tokens)],
-    )
-  if (links.length)
-    await db.query(
-      `insert into lake.declarations
+        [tenant, ...args, JSON.stringify(tokens)],
+      )
+    if (links.length)
+      await db.query(
+        `insert into lake.declarations
  select $1,$2,$3,r,v,field,target,relation,locator from jsonb_to_recordset($4) x(r uuid,v uuid,field text,target text,relation text,locator text)
  on conflict do nothing`,
-      [tenant, ...args, JSON.stringify(links)],
-    )
+        [tenant, ...args, JSON.stringify(links)],
+      )
+  }
   await db.query(
     'insert into lake.outbox(tenant_id,source_id,epoch,revision,op,manifest) values($1,$2,$3,$4,$5,$6)',
     [tenant, ...args, rev, op, JSON.stringify(manifest)],
