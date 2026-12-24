@@ -1,0 +1,66 @@
+services:
+  llama:
+    profiles: ["llama"]
+    image: ghcr.io/ggml-org/llama.cpp:server
+    command: ["-m", "/models/Qwen3-0.6B-Q8_0.gguf", "--host", "0.0.0.0", "--port", "8080", "-c", "4096", "-np", "1", "-t", "6", "--jinja", "--chat-template-kwargs", '{"enable_thinking":false}', "--no-webui"]
+    volumes:
+      - ./artifacts/models:/models:ro
+  ollama:
+    profiles: ["ai"]
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+    volumes:
+      - models:/root/.ollama
+  postgres:
+    image: pgvector/pgvector:0.8.1-pg17
+    environment:
+      POSTGRES_DB: ${LAKE_DB:-lake_local}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - database:/var/lib/postgresql/data
+  app:
+    image: node:24.19.0-bookworm-slim
+    depends_on:
+      postgres:
+        condition: service_healthy
+    working_dir: /lake
+    environment:
+      PGDATABASE: ${LAKE_DB:-lake_local}
+      LAKE_CHAT: ${LAKE_CHAT:-off}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      CI: "true"
+    command: ["sh","-ec","corepack enable && pnpm install --frozen-lockfile && exec node scripts/local.ts"]
+    ports:
+      - "127.0.0.1:${LAKE_PORT:-8787}:8080"
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8080/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      retries: 40
+      timeout: 4s
+    volumes:
+      - ./artifacts/models:/lake/artifacts/models:ro
+      - ./src:/lake/src:ro
+      - ./scripts:/lake/scripts:ro
+      - ./apps:/lake/apps:ro
+      - ./db:/lake/db:ro
+      - ./contracts:/lake/contracts:ro
+      - ./docs:/lake/docs:ro
+      - ./package.json:/lake/package.json:ro
+      - ./pnpm-lock.yaml:/lake/pnpm-lock.yaml:ro
+      - modules:/lake/node_modules
+      - cache:/root/.cache
+      - objects:/private
+    tmpfs:
+      - /run/login:mode=0700
+volumes:
+  models:
+  database:
+  modules:
+  cache:
+  objects:
