@@ -172,7 +172,7 @@ export async function query(
     )
     const items = page.map(hit => {
       const row = body.metadata_only ? undefined : hit.row ?? rows.get(hit.node.id)?.[0]
-      return render(hit.node, row ? [row] : [], hit.match)
+      return { ...render(hit.node, row ? [row] : [], hit.match), ...(hit.validity && { validity: hit.validity }) }
     })
     function result(length: number) {
       const more = start + length < hits.length

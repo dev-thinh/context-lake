@@ -1,3 +1,4 @@
+import { loadScopes, eligible, type ScopeIndex, type Validity } from '../documents/validity.ts'
 import type { Sql } from '../db/transaction.ts'
 import type { Snapshot } from '../context/resolve.ts'
 import { embed, semanticEnabled } from '../enrichment/e5.ts'
@@ -10,14 +11,14 @@ import { fuse, type Candidate } from './fusion.ts'
 import type { Row } from './citations.ts'
 
 type Filters = { source_ids?: string[]; kinds?: string[]; tags?: string[] }
-export type Hit = { node: Node; row?: Row; match?: string }
+export type Hit = { node: Node; row?: Row; match?: string; validity?: Validity }
 
 // Recomputed per page and included in the signed cursor. Model availability,
 // budget and ANN ordering can change independently of the publication pin.
 export function rankingKey(hits: Hit[], limited: boolean) {
   const hash = createHash('sha256').update(String(limited))
-  for (const { node, row, match } of hits)
-    hash.update(JSON.stringify([node.id, node.version, match, row?.citation.id]))
+  for (const { node, row, match, validity } of hits)
+    hash.update(JSON.stringify([node.id, node.version, match, row?.citation.id, validity?.status]))
   return hash.digest('base64url')
 }
 
@@ -65,6 +66,7 @@ export async function search(
   db: Sql,
   snapshot: Snapshot,
   body: Record<string, unknown>,
+  scopes: ScopeIndex = new Map(),
 ) {
   const filters = (body.filters ?? {}) as Filters
   const sources = snapshot.sources.filter(
@@ -133,7 +135,19 @@ export async function search(
     }
   }
   const limited = rows.some(r => r.rank > 5000 || r.limited)
-  const candidates = rows.filter(r => r.rank <= 5000)
+  // Exclude inactive sections before fusion so they cannot consume all three
+  // slots of a document and crowd out its current revision.
+  const indexed = new Set<string>()
+  if (body.mode === 'ranked' && query) {
+    for (const { citation } of rows) {
+      if (citation.locator.startsWith('document/')) indexed.add(citation.source)
+    }
+    await loadScopes(db, snapshot, indexed, scopes)
+  }
+  const candidates = rows.filter(r => {
+    const scope = scopes.get(r.citation.resource)
+    return r.rank <= 5000 && (!scope || eligible(scope.validity, query ?? ''))
+  })
   const byId = new Map(rows.map((r) => [r.citation.id, r]))
   const ranked =
     body.mode === 'ranked'
@@ -163,6 +177,23 @@ export async function search(
       if (result.has(node.id)) continue
       if (node.id === query || node.label?.toLowerCase().includes(query.toLowerCase()))
         result.set(node.id, { node, match: node.id === query ? 'id' : 'name' })
+    }
+  }
+  if (body.mode === 'ranked' && query) {
+    const sections = [...result.values()].filter(h => h.node.kind === 'section')
+    await loadScopes(db, snapshot, new Set(sections.map(h => h.node.source).filter(id => !indexed.has(id))), scopes)
+    for (const hit of sections) {
+      const scope = scopes.get(hit.node.id)
+      if (!scope) continue
+      if (!eligible(scope.validity, query)) {
+        result.delete(hit.node.id)
+        continue
+      }
+      hit.validity = scope.validity
+      if (scope.heading && scope.heading !== hit.node.label) {
+        hit.node = {...hit.node, label:scope.heading}
+        if (hit.row?.citation.field === 'heading') hit.row = undefined
+      }
     }
   }
   const priority = ({ node, match }: Hit) => {

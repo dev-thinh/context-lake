@@ -77,6 +77,14 @@ function parse(bytes: Uint8Array, name: string) {
         if (!openFence) flush()
         continue
       }
+      const underline = ext === 'md' && block.length === 1 && /^ {0,3}(={3,}|-{3,})[ \t]*$/.exec(line)
+      if (underline) {
+        headings.length = underline[1][0] === '=' ? 0 : 1
+        headings.push(block[0].trim())
+        heading = headings.filter(Boolean).join(' / ')
+        block = []
+        continue
+      }
       const h = ext === 'md' && /^ {0,3}(#{1,6})\s+(.+)/.exec(line)
       if (h) {
         flush()

@@ -3374,6 +3374,14 @@
           "version": {"type":"string","minLength":1,"maxLength":160},
           "excerpt": {"type":"string","minLength":1},
           "locator": {"type":"string","minLength":1},
+          "validity": {
+            "type":"object","additionalProperties":false,"required":["status"],
+            "properties":{
+              "status":{"type":"string","enum":["current","expired","future","draft","undated"]},
+              "from":{"type":"string","format":"date"},
+              "until":{"type":"string","format":"date","description":"Exclusive end date"}
+            }
+          },
           "match": {"type":"string","minLength":1,"maxLength":160},
           "observed_at": {"type":"string","format":"date-time"},
           "evidence": {"type":"array","items":{"$ref":"#/components/schemas/Evidence"},"minItems":0,"maxItems":100}
