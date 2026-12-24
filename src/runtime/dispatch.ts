@@ -4,7 +4,13 @@ import { probeNext } from '../connections/discover.ts'
 import { runNext, type Transaction, type Worker } from '../sync/scan.ts'
 import { webhook } from '../sync/inbox.ts'
 
-export type Dispatch = { actor: Principal; environment: Worker; eventKey: (connection: string) => Buffer }
+export type Dispatch = {
+  actor: Principal
+  environment: Worker
+  eventKey: (connection: string) => Buffer
+  scheduled?: boolean
+  limits?: import('../sync/lease.ts').Limits
+}
 export function workerTransaction(pool: pg.Pool, actor: Principal) {
   const tx: Transaction = async (fn) => {
     const client = await pool.connect()
@@ -25,7 +31,7 @@ export function dispatcher(pool: pg.Pool, d: Dispatch) {
   return {
     async tick() {
       await tx((db) => probeNext(db, d.environment))
-      return runNext(tx, d.environment)
+      return runNext(tx, d.environment, d.limits, d.scheduled)
     },
     event(connection: string, raw: Buffer, time: number, signature: string) {
       return tx((db) =>

@@ -24,6 +24,20 @@ it('keeps ITSM metadata scoped to core tables, field ACLs and referenced code', 
   expect(() => withIncludes(['abc^ORactive=true'])).toThrow()
 })
 
+it('keeps existing DEV Business Rule fields on the wire without changing new connections', async () => {
+  const current = profiles.find((p) => p.partition === 'sys_script')!
+  const legacy = current.fields.filter((f) => !['advanced', 'template', 'abort_action'].includes(f))
+  const send = async (path: string) => {
+    expect(new URL(path, 'https://localhost').searchParams.get('sysparm_fields')).toBe(legacy.join(','))
+    return { status: 200, count: 0, data: { result: [] } }
+  }
+  const client = devTransport(send, 'dev', 'fixture', [], legacy)
+  await client.inspect(client.plans.find((p) => p.partition === 'sys_script')!)
+  expect(devTransport(send, 'dev', 'fixture').plans.find((p) => p.partition === 'sys_script')!.fields)
+    .toContain('template')
+  expect(() => devTransport(send, 'dev', 'fixture', [], [...legacy, 'unexpected'])).toThrow()
+})
+
 it('ITSM DEV restricts every GET to metadata and never follows an injected encoded query', async () => {
   expect(core.length).toBe(10)
   const p = profiles.find((p) => p.partition === 'sys_script')!

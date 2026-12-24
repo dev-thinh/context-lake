@@ -60,21 +60,17 @@ export async function credential(root: string, i: Instance): Promise<Credential>
     await file.close()
   }
 }
+type ScopedTransport = {
+  version: string
+  get(path: string, signal: AbortSignal, cap: number, wire: Wire): ReturnType<ReturnType<TokenCache['client']>>
+}
 export function environment(
   config: Config,
   root: string,
   credentials = (i: Instance) => credential(config.vaultRoot, i),
   transport: (i: Instance) => Wire = (i) => httpsWire(i.origin, i.addresses),
   now = Date.now,
-  scoped?: {
-    version: string
-    get: (
-      path: string,
-      signal: AbortSignal,
-      cap: number,
-      wire: Wire,
-    ) => ReturnType<ReturnType<TokenCache['client']>>
-  },
+  scope?: ScopedTransport | ((instance: Instance) => ScopedTransport | undefined),
 ): Worker {
   const cache = new TokenCache()
   const proofs = new WeakMap<Registration, Map<string, string>>()
@@ -114,7 +110,8 @@ export function environment(
           binding.version === i.version,
         'scope_changed',
       )
-      const local = config.local?.instances.has(i.connection) ? config.local : undefined
+      const scoped = typeof scope === 'function' ? scope(i) : scope
+      const local = !scoped && config.local?.instances.has(i.connection) ? config.local : undefined
       const secret = scoped || local ? undefined : await credentials(i)
       const send = transport(i)
       const wire: Wire = async (path, headers, body, signal, cap) => {

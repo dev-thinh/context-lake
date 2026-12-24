@@ -8,7 +8,7 @@ import { ConnectorError } from '../connectors/validation.ts'
 
 type Budget = { requests: number; bytes: number; ms: number }
 type Cap = Budget & { workers: number }
-export type Limits = { job: Budget; connection: Cap; tenant: Cap }
+export type Limits = { job: Budget; connection: Cap; tenant: Cap; resumeItsmDev?: boolean }
 export const defaults: Limits = {
   job: { requests: 100, bytes: 10485760, ms: 60000 },
   connection: { requests: 1000, bytes: 104857600, ms: 600000, workers: 1 },
@@ -59,7 +59,7 @@ export async function claim(db: Sql, now: number, limits = defaults): Promise<Le
       limits === defaults &&
       row.provider === 'servicenow' &&
       row.selection.every((s) => s.filterId === 'itsm-core')
-    const completed = core
+    const completed = core || (limits.resumeItsmDev && row.provider === 'servicenow')
       ? (
           await db.query<{ partition: string }>(
             `select partition from lake.sync_parts p

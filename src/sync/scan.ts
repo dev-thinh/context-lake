@@ -213,10 +213,10 @@ async function partition(
   })
 }
 
-export async function runNext(tx: Transaction, env: Worker, limits?: Limits) {
+export async function runNext(tx: Transaction, env: Worker, limits?: Limits, scheduled = true) {
   const now = () => env.clock.now()
   const l = await tx(async (db) => {
-    await schedule(db, now())
+    if (scheduled) await schedule(db, now())
     return claim(db, now(), limits)
   })
   if (!l) return

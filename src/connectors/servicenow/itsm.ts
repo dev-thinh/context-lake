@@ -124,10 +124,21 @@ export function withIncludes(names: string[]) {
         },
   )
 }
-export function devTransport(send: Wire, user: string, password: string, includes: string[] = []) {
+export function devTransport(send: Wire, user: string, password: string, includes: string[] = [], scriptFields?: string[]) {
   ensure(user && password && !user.includes(':'), 'auth')
   const Authorization = 'Basic ' + Buffer.from(user + ':' + password).toString('base64')
-  return scopedTransport(send, includes, { Authorization })
+  const transport = scopedTransport(send, includes, { Authorization })
+  // Existing DEV snapshots predate these three optional Business Rule fields.
+  // Keep the approved projection on the wire and retain the full rule hash check.
+  if (scriptFields) {
+    const index = transport.plans.findIndex((p) => p.partition === 'sys_script')
+    const plan = transport.plans[index]
+    const legacy = plan.fields.filter((f) => !['advanced', 'template', 'abort_action'].includes(f))
+    const matches = (fields: string[]) => JSON.stringify(fields) === JSON.stringify(scriptFields)
+    ensure(matches(plan.fields) || matches(legacy), 'scope_changed')
+    if (matches(legacy)) transport.plans[index] = { ...plan, fields: legacy }
+  }
+  return transport
 }
 export function scopedTransport(send: Wire, includes: string[], headers: Record<string, string> = {}) {
   const plans = withIncludes(includes)

@@ -16,7 +16,7 @@ import {
 import { probeNext } from '../../src/connections/discover.ts'
 import { runNext, type Transaction, type Worker } from '../../src/sync/scan.ts'
 import { claim, defaults, finish } from '../../src/sync/lease.ts'
-import { refresh, webhook, cancel, schedule } from '../../src/sync/inbox.ts'
+import { refresh, webhook, cancel } from '../../src/sync/inbox.ts'
 import type { Mode, PullConnector } from '../../src/sources/contract.ts'
 const databaseFixture = database()
 async function fixture() {
@@ -427,4 +427,17 @@ it('G2.4 stops between partitions and preserves only the committed one', async (
   expect(first.checkpoint).toBeTruthy()
   expect(second.checkpoint).toBeNull()
   expect((await f.db.query('select from lake.reservations where not settled')).rows).toHaveLength(0)
+})
+
+it('drains explicit jobs without scheduling periodic reads in manual mode', async () => {
+  const f = await fixture()
+  await f.create(await f.discover())
+  const manual = () => runNext(f.tx, f.env, undefined, false)
+  expect(await manual()).toBe('complete')
+  f.clock.advance(3600001)
+  const reads = f.state.reads
+  expect(await manual()).toBeUndefined()
+  expect(f.state.reads).toBe(reads)
+  expect(await f.sync()).toBe('complete')
+  expect(f.state.reads).toBeGreaterThan(reads)
 })
