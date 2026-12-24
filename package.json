@@ -7,6 +7,10 @@
     "node": "24.19.0"
   },
   "scripts": {
+    "e2e": "node scripts/e2e.ts",
+    "local": "node scripts/model.ts && docker compose -p lake-personal -f compose.local.yaml up -d --wait && pnpm local:login",
+    "local:login": "docker compose -p lake-personal -f compose.local.yaml exec -T app node scripts/login.ts",
+    "local:stop": "docker compose -p lake-personal -f compose.local.yaml stop",
     "api": "node src/runtime/api.ts",
     "worker": "node src/runtime/worker.ts",
     "graph": "node scripts/graph.ts",
@@ -24,13 +28,17 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1193.0",
+    "@huggingface/tokenizers": "0.2.0",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
+    "lucide-static": "1.94.0",
+    "onnxruntime-node": "1.22.0",
     "pg": "8.23.1",
     "typescript": "5.9.3"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.15",
+    "@playwright/test": "1.66.1",
     "@types/node": "24.13.2",
     "@types/pg": "8.23.1",
     "linkedom": "0.18.15",
