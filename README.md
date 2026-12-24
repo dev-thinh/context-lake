@@ -1,5 +1,7 @@
 # Context Lake
 
+[Chạy Native trên devbox Linux](docs/native.md) · Dùng `pnpm native` trên devbox hoặc `pnpm local` với Docker trên máy cá nhân.
+
 [Dùng Graph đã lưu trong GitHub Copilot](docs/copilot-graph.md)
 
 **[P8–P17 · Graph, truy xuất và AI](docs/phases/P8-P17-run.md)** · [Đo hiệu năng trên 100.000 tài nguyên](docs/benchmark.md)

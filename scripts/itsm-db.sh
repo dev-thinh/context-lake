@@ -25,5 +25,5 @@ if [ ! -f "$pgroot/db/PG_VERSION" ]; then
   pguser unlink "$pgroot/init.key"
 fi
 if ! pguser pg_ctl -D "$pgroot/db" status >/dev/null; then
-  pguser pg_ctl -D "$pgroot/db" -l "$pgroot/log" -o "-k $pgroot -h ''" -w start
+  pguser pg_ctl -D "$pgroot/db" -l "$pgroot/log" -o "-c jit=off -k $pgroot -h ''" -w start
 fi

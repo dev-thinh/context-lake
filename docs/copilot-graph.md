@@ -1,5 +1,7 @@
 # Dùng Graph đã lưu trong GitHub Copilot
 
+Trên devbox Linux, dùng [hướng dẫn Native](native.md).
+
 ## Mở trên máy cá nhân
 
 1. Mở thư mục gốc `context-lake` trong VS Code. Dùng `docker ps` để kiểm tra `lake-personal-app-1`. Chỉ chạy `pnpm local` nếu ứng dụng đang tắt. Khi cần đăng nhập lại, dùng `pnpm local:login` và giữ kín liên kết.

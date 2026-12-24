@@ -1,3 +1,4 @@
+import { request as httpRequest } from 'node:http'
 export const model = 'qwen3:0.6b'
 type Input = { question: string; previous?: string; passages: string[] }
 
@@ -78,6 +79,26 @@ export function verifiedCitation(raw: string, passages: string[], question = '')
   return { answer: sentence, citation }
 }
 
+function nativeCompletion(socketPath: string, body: string, signal: AbortSignal): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const req = httpRequest({
+      socketPath, path: '/v1/chat/completions', method: 'POST', signal,
+      headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) },
+    }, (res) => {
+      let text = ''
+      res.setEncoding('utf8')
+      res.on('data', (chunk) => { text += chunk })
+      res.on('error', reject)
+      res.on('end', () => {
+        if (res.statusCode === 200) resolve(text)
+        else reject(Error('SOURCE_UNAVAILABLE'))
+      })
+    })
+    req.on('error', reject)
+    req.end(body)
+  })
+}
+
 let running = false
 export async function generate(input: Input): Promise<string> {
   if (running) throw Error('RATE_LIMITED')
@@ -86,17 +107,20 @@ export async function generate(input: Input): Promise<string> {
     const llama = process.env.LAKE_CHAT === 'llama'
     const request = prompt(input)
     const url = llama ? 'http://llama:8080/v1/chat/completions' : 'http://ollama:11434/api/chat'
-    const response = await fetch(url, {
-      method: 'POST',
-      redirect: 'error',
-      signal: AbortSignal.timeout(30000),
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(llama ? {
+    const signal = AbortSignal.timeout(90000)
+    const body = JSON.stringify(llama ? {
         messages: request.messages,
         temperature: 0,
         max_tokens: request.options.num_predict,
         response_format: { type: 'json_schema', json_schema: { name: 'answer', schema: request.format } },
-      } : request),
+      } : request)
+    if (llama && process.env.LAKE_LLAMA_SOCKET) {
+      const raw = await nativeCompletion(process.env.LAKE_LLAMA_SOCKET, body, signal)
+      return JSON.parse(raw).choices[0].message.content
+    }
+    const response = await fetch(url, {
+      method: 'POST', redirect: 'error', signal, body,
+      headers: { 'content-type': 'application/json' },
     })
     if (!response.ok) throw Error()
     const data = await response.json()

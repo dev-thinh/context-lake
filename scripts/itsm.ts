@@ -1,3 +1,4 @@
+import { itsmInstance } from './itsm-local.ts'
 import { render } from './itsm-view.ts'
 import pg from 'pg'
 import { parseEnv } from 'node:util'
@@ -15,7 +16,7 @@ import { defaults } from '../src/sync/lease.ts'
 import { refresh } from '../src/sync/inbox.ts'
 import { httpsWire } from '../src/connectors/servicenow/client.ts'
 import { environment } from '../src/connectors/servicenow/runtime.ts'
-import type { Rule, Instance } from '../src/connectors/servicenow/adapter.ts'
+import type { Rule } from '../src/connectors/servicenow/adapter.ts'
 import { devTransport } from '../src/connectors/servicenow/itsm.ts'
 import { rebuild } from '../src/graph/rebuild.ts'
 import { localStore } from '../src/storage/local.ts'
@@ -111,7 +112,7 @@ async function main() {
         }
         await save()
       }
-      const { tenantId, actorId, domain, workspace, connection, validUntil } = state
+      const { tenantId, actorId, domain, workspace, connection } = state
       const actor = { tenantId, actorId }
       const worker: Transaction = (fn) =>
         inTransaction(db, actor, async (q) => {
@@ -148,7 +149,8 @@ async function main() {
         includes = names.rows.map((r) => r.name)
         console.log('Direct call names', includes.length)
       }
-      const dev = devTransport(send, env.PDI_DEV_USERNAME ?? '', env.PDI_DEV_PASSWORD ?? '', includes)
+      const dev = devTransport(send, env.PDI_DEV_USERNAME ?? '', env.PDI_DEV_PASSWORD ?? '', includes,
+        state.rules?.find((r) => r.partition === 'sys_script')?.fields)
       if (mode === 'check-related') {
         step = 'inventory sys_script_include'
         const plan = dev.plans.find((p) => p.partition === 'sys_script_include')!
@@ -163,26 +165,13 @@ async function main() {
         console.log(p.partition, count ?? 'canary verified')
         if (rule) rules.push(rule)
       }
+      step = 'verify approved scope'
       if (state.rules && !related) check(hash(state.rules) === hash(rules))
       else if (!state.rules) {
         state.rules = rules
         await save()
       }
-      const readers = { [actorId]: rules.flatMap((r) => r.fields.map((f) => r.partition + '.' + f)) }
-      const instance: Instance = {
-        tenant: tenantId,
-        connection,
-        origin,
-        domain,
-        version: '1',
-        container,
-        addresses: [],
-        ref: 'vault://' + tenantId + '/dev-env',
-        validUntil,
-        rules,
-        readers,
-        delta: true,
-      }
+      const instance = itsmInstance(state, rules)
       const runtime = environment(
         { actor, vaultRoot: '', instances: [instance] },
         root,
@@ -249,7 +238,9 @@ async function main() {
       step = 'sync'
       const result = await runNext(worker, runtime, {
         ...defaults,
-        job: { requests: 240, bytes: 64 * 1024 * 1024, ms: 285000 },
+        // Leave room for a retry within the existing connection quota.
+        resumeItsmDev: true,
+        job: { requests: 240, bytes: 32 * 1024 * 1024, ms: 300000 },
       })
       console.log('DEV', result ?? 'idle', { ...dev.stats })
       if (result && result !== 'complete') process.exitCode = 1
@@ -286,7 +277,6 @@ async function main() {
       })
       check(!graph.limited && graph.nodes.length)
       console.log({ nodes: graph.nodes.length, edges: graph.edges.length, gaps: graph.gaps.length })
-      await writeFile(dir + '/graph.json', JSON.stringify(graph), { mode: 0o600 })
       await render(graph)
     }
     const rows = (
