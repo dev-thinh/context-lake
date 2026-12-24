@@ -1,5 +1,6 @@
 import { digest } from '../resources/normalize.ts'
 import { analyze } from './ast.ts'
+import { encoded } from './encoded.ts'
 
 export type Input = {
   kind: string
@@ -27,7 +28,7 @@ export const scriptFields = [
   'client_script_v2',
   'calculation',
 ]
-export const extractor = 'structure-v2'
+export const extractor = 'structure-v5'
 const technical = /^[a-zA-Z_][a-zA-Z0-9_]*$/
 const id = /^[0-9a-f]{32}$/
 export function receiverField(kind: string, fields: Record<string, unknown>) {
@@ -35,13 +36,15 @@ export function receiverField(kind: string, fields: Record<string, unknown>) {
     ? 'name'
     : Object.hasOwn(fields, 'collection')
       ? 'collection'
-      : Object.hasOwn(fields, 'table')
-        ? 'table'
-        : ''
+      : Object.hasOwn(fields, 'model_table')
+        ? 'model_table'
+        : Object.hasOwn(fields, 'table')
+          ? 'table'
+          : ''
 }
 export function authorizedCode(kind: string, fields: Record<string, unknown>, readers: Input['readers']) {
   const context = receiverField(kind, fields)
-  return scriptFields.filter(
+  return [...scriptFields, 'filter_condition', 'template', 'conditions'].filter(
     (f) =>
       Object.hasOwn(fields, f) &&
       Object.values(readers).some((grant) => grant.includes(f) && (!context || grant.includes(context))),
@@ -142,7 +145,34 @@ export async function structure(input: Input) {
     ref('table/' + name.split('.')[0], 'governs_fields', ['name'], externalId + '#name')
   const binding = receiverField(kind, fields)
   const context = binding ? text(binding).split('.')[0] : ''
+  if (binding && technical.test(context)) {
+    const expressions =
+      kind === 'business_rule'
+        ? ['filter_condition', 'template']
+        : ['ui_policy', 'data_policy'].includes(kind)
+          ? ['conditions']
+          : ['acl', 'assignment_rule', 'view_rule', 'notification', 'escalation_rule'].includes(kind)
+            ? ['condition']
+            : []
+    for (const code of expressions) {
+      if (!text(code) || !Object.values(readers).some((g) => g.includes(binding) && g.includes(code)))
+        continue
+      const needed = [binding, code]
+      const at = externalId + '#' + code
+      const { clauses, incomplete } = encoded(text(code), code === 'template')
+      if (incomplete) ref('encoded', 'unknown', needed, at, 'ast', 'diagnostic')
+      // Use the same receiver visibility and inheritance checks as script references.
+      for (const c of clauses) {
+        const loc = at + '@' + c.start + '-' + c.end
+        const field = (name: string) => 'field/' + context + '.' + name.split('.')[0]
+        ref(field(c.field), code === 'template' ? 'writes' : 'reads', needed, loc, 'ast')
+        if (/^(N?SAMEAS|[GL]T(_OR_EQUALS)?_FIELD)$/.test(c.operator) && technical.test(c.value))
+          ref(field(c.value), 'reads', needed, loc, 'ast')
+      }
+    }
+  }
   for (const code of authorizedCode(kind, fields, readers)) {
+    if (code === 'filter_condition' || code === 'template' || code === 'conditions') continue
     const script = text(code)
     if (
       !script.trim() ||
@@ -155,15 +185,26 @@ export async function structure(input: Input) {
     const at = externalId + '#' + code
     if (analysis.error) ref(analysis.error, 'unknown', needed, at, 'ast', 'diagnostic')
     for (const o of analysis.observations) {
-      const loc = at + o.locator.slice('script'.length)
+      const loc = at + o.locator.slice('script'.length).replace('@', o.purpose ? ':' + o.purpose + '@' : '@')
+      if (o.relation === 'emits' || o.relation === 'effect') {
+        term('effect/' + o.relation + '/' + o.name + '/' + loc, ...needed)
+        continue
+      }
       if (o.relation === 'unknown') ref('dynamic', 'unknown', needed, loc, 'ast', 'diagnostic')
       else if (o.relation === 'calls' || o.relation === 'uses_table') {
         ref((o.relation === 'calls' ? 'include/' : 'table/') + o.name, o.relation, needed, loc, 'ast')
       } else if (
-        technical.test(context) &&
-        Object.values(readers).some((grant) => grant.includes(code) && grant.includes(binding))
+        technical.test(o.table ?? context) &&
+        Object.values(readers).some((grant) => grant.includes(code) && (!binding || grant.includes(binding)))
       ) {
-        ref('field/' + context + '.' + o.name, o.relation, [binding, code], loc, 'ast')
+        const controls = ['setReadOnly', 'setVisible', 'setMandatory', 'setDisplay'].includes(o.purpose ?? '')
+        ref(
+          'field/' + (o.table ?? context) + '.' + o.name,
+          controls ? 'controls' : o.relation,
+          needed,
+          loc,
+          'ast',
+        )
       }
     }
   }

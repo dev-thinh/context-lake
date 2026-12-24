@@ -1,38 +1,59 @@
 import type { Sql } from '../db/transaction.ts'
-import type { ResourceRef } from '../resources/identity.ts'
+import type { ResourceRef, SourceEpoch } from '../resources/identity.ts'
 import { authorizedCode, extractor, structure, type Input } from './structure.ts'
 
-export async function indexVersion(db: Sql, v: ResourceRef & { versionId: string }, input?: Input) {
-  const args = [v.sourceId, v.epoch, v.resourceId, v.versionId]
+export type IndexEntry = { ref: ResourceRef & { versionId: string }; input?: Input }
+export function indexVersion(db: Sql, ref: IndexEntry['ref'], input?: Input) {
+  return indexVersions(db, ref, [{ ref, input }])
+}
+export async function indexVersions(db: Sql, s: SourceEpoch, batch: IndexEntry[]) {
+  if (!batch.length) return
+  const args = [s.sourceId, s.epoch]
+  const versions = batch.map(({ ref, input }) => ({
+    r: ref.resourceId,
+    v: ref.versionId,
+    allowed: input ? authorizedCode(input.kind, input.fields, input.readers) : null,
+    locator: input ? String(input.fields.location || input.locator) : null,
+  }))
+  const params = [...args, JSON.stringify(versions)]
   await db.query(
-    'update lake.graph_versions set active=false where source_id=$1 and epoch=$2 and resource_id=$3 and active and version_id<>$4',
-    args,
+    `update lake.graph_versions g set active=false from jsonb_to_recordset($3) x(r uuid,v uuid)
+    where source_id=$1 and epoch=$2 and resource_id=x.r and active and version_id<>x.v`,
+    params,
   )
-  if (!input) return
-  const permitted = authorizedCode(input.kind, input.fields, input.readers)
   await db.query(
-    'delete from lake.graph_versions where source_id=$1 and epoch=$2 and resource_id=$3 and version_id=$4 and (code_fields is distinct from $5::text[] or extractor<>$6)',
-    [...args, permitted, extractor],
+    `delete from lake.graph_versions using jsonb_to_recordset($3) x(r uuid,v uuid,allowed text[])
+    where source_id=$1 and epoch=$2 and resource_id=x.r and version_id=x.v and x.allowed is not null
+    and (code_fields is distinct from x.allowed or extractor<>$4)`,
+    [...params, extractor],
   )
   const added = await db.query(
     `insert into lake.graph_versions
- (tenant_id,source_id,epoch,resource_id,version_id,extractor,script_allowed,active,locator,code_fields)
- values(current_setting('lake.tenant_id')::uuid,$1,$2,$3,$4,$5,cardinality($7::text[])>0,true,$6,$7)
- on conflict do nothing returning version_id`,
-    [...args, extractor, String(input.fields.location || input.locator), permitted],
+    (tenant_id,source_id,epoch,resource_id,version_id,extractor,script_allowed,active,locator,code_fields)
+    select current_setting('lake.tenant_id')::uuid,$1,$2,r,v,$4,cardinality(allowed)>0,true,locator,allowed
+    from jsonb_to_recordset($3) x(r uuid,v uuid,allowed text[],locator text) where allowed is not null
+    on conflict do nothing returning version_id`,
+    [...params, extractor],
   )
-  if (!added.rows.length) return
-  const { terms, refs } = await structure(input)
+  const ids = new Set(added.rows.map((row) => row.version_id))
+  const terms = [],
+    refs = []
+  for (const { ref, input } of batch) {
+    if (!input || !ids.has(ref.versionId)) continue
+    const data = await structure(input)
+    for (const term of data.terms) terms.push({ ...term, r: ref.resourceId, v: ref.versionId })
+    for (const item of data.refs) refs.push({ ...item, r: ref.resourceId, v: ref.versionId })
+  }
   if (terms.length)
     await db.query(
-      `insert into lake.graph_terms select current_setting('lake.tenant_id')::uuid,$1,$2,$3,$4,term,required
- from jsonb_to_recordset($5) x(term text,required text[]) on conflict do nothing`,
+      `insert into lake.graph_terms select current_setting('lake.tenant_id')::uuid,$1,$2,r,v,term,required
+    from jsonb_to_recordset($3) x(r uuid,v uuid,term text,required text[]) on conflict do nothing`,
       [...args, JSON.stringify(terms)],
     )
   if (refs.length)
     await db.query(
-      `insert into lake.graph_refs select current_setting('lake.tenant_id')::uuid,$1,$2,$3,$4,proof,required,namespace,term,relation,method,locator,reverse
- from jsonb_to_recordset($5) x(proof text, required text[],namespace text,term text,relation text,method text,locator text,reverse boolean) on conflict do nothing`,
+      `insert into lake.graph_refs select current_setting('lake.tenant_id')::uuid,$1,$2,r,v,proof,required,namespace,term,relation,method,locator,reverse
+    from jsonb_to_recordset($3) x(r uuid,v uuid,proof text, required text[],namespace text,term text,relation text,method text,locator text,reverse boolean) on conflict do nothing`,
       [...args, JSON.stringify(refs)],
     )
 }

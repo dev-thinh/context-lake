@@ -1,6 +1,8 @@
 import { Worker } from 'node:worker_threads'
 export type Observation = {
-  relation: 'reads' | 'writes' | 'calls' | 'uses_table' | 'unknown'
+  relation: 'reads' | 'writes' | 'calls' | 'uses_table' | 'unknown' | 'emits' | 'effect'
+  table?: string
+  purpose?: string
   receiver?: string
   name: string
   locator: string

@@ -68,6 +68,7 @@ function walk(graph: Graph, start: string, end: string | undefined, options: Opt
       return (
         visible.get(proof.owner) === proof.version &&
         visible.get(target) === proof.targetVersion &&
+        (!proof.receiver || visible.get(proof.receiver.id) === proof.receiver.version) &&
         (proof.inheritance ?? []).every(
           (dep) => visible.get(dep.child) === dep.version && visible.get(dep.parent) === dep.parentVersion,
         )

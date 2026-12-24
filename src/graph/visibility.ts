@@ -5,6 +5,7 @@ export type Node = {
   id: string
   kind: string
   label?: string | null
+  observedAt?: string
   active?: boolean | null
   source: string
   epoch: string
@@ -19,6 +20,7 @@ export type Evidence = {
   locator: string
   extractor: string
   proof?: string
+  receiver?: { id: string; version: string } | null
   inheritance?: Array<{
     child: string
     version: string
@@ -35,13 +37,18 @@ export type Edge = Pick<Assertion, 'from' | 'to' | 'relation' | 'method' | 'priv
 }
 type Gap = { incomplete: true; owner: string; reason: string; locator: string }
 export type Graph = { nodes: Node[]; edges: Edge[]; gaps: Gap[]; limited: boolean }
+export type GraphRow = { item: Node | Assertion | Gap }
 
 // Request-local snapshot. Never reuse across transactions or actors.
 export async function snapshot(db: Sql, workspace: string, personal = false): Promise<Graph> {
-  const { rows } = await db.query<{ item: Node | Assertion | Gap }>(
+  const { rows } = await db.query<GraphRow>(
     'select item from lake.graph_snapshot($1,$2) limit 20001',
     [workspace, personal],
   )
+  return parseGraph(rows)
+}
+
+export function parseGraph(rows: GraphRow[]): Graph {
   if (rows.length > 20000) return { nodes: [], edges: [], gaps: [], limited: true }
   const nodes: Node[] = [],
     gaps: Gap[] = []
@@ -70,6 +77,7 @@ export async function snapshot(db: Sql, workspace: string, personal = false): Pr
         v.locator,
         v.extractor,
         v.proof,
+        v.receiver,
         v.inheritance,
       ]),
     ])

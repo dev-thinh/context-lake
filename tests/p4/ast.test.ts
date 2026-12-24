@@ -1,6 +1,16 @@
 import { it, expect } from 'vitest'
 import { analyze } from '../../src/graph/ast.ts'
 import { mkdir, writeFile } from 'node:fs/promises'
+it('includes the literal field argument in method evidence', async () => {
+  const source = "current.setValue(\n  'state', 1); current.getValue('priority')"
+  const result = await analyze(source)
+  expect(
+    result.observations.map((o) => {
+      const [a, b] = o.locator.split('@')[1].split('-').map(Number)
+      return source.slice(a, b)
+    }),
+  ).toEqual(["current.setValue(\n  'state', 1)", "current.getValue('priority')"])
+})
 it('G4.2 identifies static directions and locators, without executing a rule', async () => {
   const result = await analyze(`(function executeRule(current, previous){
  current.priority = current.impact; // current.phantom
