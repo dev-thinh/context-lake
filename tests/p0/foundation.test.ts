@@ -11,10 +11,10 @@ import { resolve } from '../../src/auth/principal.ts'
 import { actions, authorized, grant } from '../../src/auth/authorize.ts'
 import { bootstrap } from '../../src/admin/bootstrap.ts'
 import { administrator, invite, accept, membership, workspace } from '../../src/admin/memberships.ts'
-import { admin } from '../../src/http/admin.ts'
+import { contract, validateRequest } from '../../src/http/validate.ts'
 import { secretForJob } from '../../src/security/secrets.ts'
 import { readBlob } from '../../src/storage/objects.ts'
-import { denial } from '../../src/telemetry/audit.ts'
+import { publicError } from '../../src/http/errors.ts'
 
 const db = database()
 const expires = Math.floor(Date.now() / 1000) + 500
@@ -58,7 +58,10 @@ it('rejects guessed tenants, owners, locked users and service elevation', async 
   const q = await setup()
   expect(Object.isFrozen(await resolve(q, user, ids.t1, ids.payments))).toBe(true)
   await expect(resolve(q, { ...user, subject: ids.d }, ids.t1)).rejects.toThrow()
-  await expect(admin(q, user, ids.t1, 'POST /workspaces', { name: 'test', owner: ids.d })).rejects.toThrow()
+  const validate = (body: Record<string, unknown>) =>
+    validateRequest(contract('POST', '/workspaces'), body, { 'idempotency-key': randomUUID() }, new URLSearchParams())
+  expect(() => validate({ name: 'test' })).not.toThrow()
+  expect(() => validate({ name: 'test', owner: ids.d })).toThrow('INVALID_REQUEST')
   await expect(administrator(q, ids.b, true)).rejects.toThrow()
   const service = await resolve(q, { ...user, subject: ids.b }, ids.t1)
   expect(service.admin).toBe(false)
@@ -160,7 +163,13 @@ it('blocks missing identity, public store, unavailable DB, owner login and guess
     ).rejects.toThrow(/^forbidden$/)
     await chmod(root, 0o755)
     await expect(ready(q, root, 'lake_control')).rejects.toThrow('unsafe_store')
-    expect(Object.keys(denial()).sort()).toEqual(['outcome', 'reason', 'trace_id'])
+    expect(publicError(Error('forbidden'))).toEqual({
+      status: 403,
+      data: {
+        request_id: expect.any(String),
+        error: { code: 'FORBIDDEN', message: 'FORBIDDEN', retryable: false },
+      },
+    })
   } finally {
     await rmdir(root)
   }

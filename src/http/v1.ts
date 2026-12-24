@@ -14,7 +14,8 @@ import { context } from './manageCommon.ts'
 import { usage } from './usage.ts'
 import { settings } from '../personal/settings.ts'
 import { review } from '../documents/review.ts'
-import { admin } from './admin.ts'
+import { accept } from '../admin/memberships.ts'
+import { createAccess } from './manageAccess.ts'
 import { documents } from './documents.ts'
 import { rpc } from '../mcp/tools.ts'
 import { once, type Reply } from './idempotency.ts'
@@ -123,7 +124,7 @@ export async function v1(
             req.headers['idempotency-key'] as string,
             body,
             async () => {
-              await admin(client, identity, tenant, method + ' ' + path, {})
+              await accept(client, tenant, path.split('/')[2], identity)
               return { data: { operation_id: path.split('/')[2] } }
             },
           )
@@ -254,14 +255,8 @@ export async function v1(
             return { data: result }
           }
           if (method === 'POST' && (path === '/principals' || path === '/invitations')) {
-            const data = await admin(
-              client,
-              identity,
-              tenant,
-              method + ' ' + path,
-              body as Record<string, string>,
-            )
-            return { data: path === '/invitations' ? { ...data, expires_at: body.expires_at } : data }
+            const data = await createAccess(client, identity.issuer, path, body as Record<string, string>)
+            return { data }
           }
           throw Error('NOT_FOUND')
         }

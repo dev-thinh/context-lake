@@ -1,4 +1,6 @@
-import { bump, workspace, requireAdmin, membership } from '../admin/memberships.ts'
+import { randomUUID } from 'node:crypto'
+import type { Sql } from '../db/transaction.ts'
+import { invite, bump, workspace, requireAdmin, membership } from '../admin/memberships.ts'
 import { actions, grant, type Action } from '../auth/authorize.ts'
 import { audit } from '../telemetry/audit.ts'
 import { clean, ensure, liveMember, one, uuid, type Context } from './manageCommon.ts'
@@ -166,4 +168,27 @@ export async function access(ctx: Context) {
     return { data, etag: data.etag }
   }
   throw Error('not_found')
+}
+
+export async function createAccess(
+  db: Sql,
+  issuer: string,
+  path: '/principals' | '/invitations',
+  body: Record<string, string>,
+) {
+  if (path === '/principals') {
+    const tenant = await requireAdmin(db)
+    if (body.issuer !== issuer) throw Error('invalid_issuer')
+    const id = randomUUID()
+    await db.query(
+      'insert into lake.principals(tenant_id,principal_id,issuer,subject,display_name) values($1,$2,$3,$4,$5)',
+      [tenant, id, body.issuer, body.subject, body.display_name],
+    )
+    await audit(db, id, 'register')
+    return { principal_id: id, display_name: body.display_name, status: 'registered' }
+  }
+  return {
+    invitation_id: await invite(db, body.workspace_id, body.principal_id, body.role, body.expires_at),
+    expires_at: body.expires_at,
+  }
 }

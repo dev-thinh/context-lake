@@ -8,9 +8,6 @@ import { workerTransaction } from './dispatch.ts'
 import { dispatcher, type Dispatch } from './dispatch.ts'
 import pg from 'pg'
 import { createServer } from 'node:http'
-import { admin } from '../http/admin.ts'
-import { authenticate } from '../auth/authenticate.ts'
-import { denial } from '../telemetry/audit.ts'
 import { ready, trust } from './config.ts'
 
 export function serve(
@@ -80,41 +77,7 @@ export function serve(
       return
     }
     if (req.url?.startsWith('/v1/') || req.url === '/mcp') return v1(req, res, pool, issuer, root, local)
-    if (env.LAKE_V1_ONLY === 'true') {
-      res.writeHead(404).end('{}')
-      return
-    }
-    try {
-      const token = /^Bearer (\S+)$/.exec(req.headers.authorization ?? '')
-      const tenant = req.headers['x-tenant-id']
-      if (!token || typeof tenant !== 'string') throw Error()
-      const identity = authenticate(token[1], issuer)
-      let raw = ''
-      req.setEncoding('utf8')
-      for await (const part of req) {
-        raw += part
-        if (raw.length > 16384) throw Error()
-      }
-      const body = JSON.parse(raw || '{}')
-      if (!body || Array.isArray(body) || typeof body !== 'object') throw Error()
-      const client = await pool.connect()
-      try {
-        await client.query('begin')
-        await client.query('set local role lake_control')
-        const data = await admin(client, identity, tenant, req.method + ' ' + req.url, body)
-        await client.query('commit')
-        res.end(JSON.stringify(data))
-      } catch {
-        await client.query('rollback')
-        throw Error()
-      } finally {
-        client.release()
-      }
-    } catch {
-      const event = denial()
-      console.warn(JSON.stringify(event))
-      res.writeHead(403).end(JSON.stringify(event))
-    }
+    res.writeHead(404).end('{}')
   })
   let collectAt = 0
   let timer: NodeJS.Timeout | undefined

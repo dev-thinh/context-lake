@@ -260,3 +260,8 @@ export async function approve(
   await audit(db, source, 'approve')
   return { source_id: source, epoch }
 }
+
+export function origins() {
+  const map: Record<string, string> = JSON.parse(process.env.CONNECTION_ORIGINS ?? '{}')
+  return new Map(Object.entries(map))
+}

@@ -5,8 +5,8 @@ import {
   canManage,
   type Catalog,
   type Input,
+  origins,
 } from '../connections/manage.ts'
-import { origins } from './connections.ts'
 import { ensure, one, uuid, type Context } from './manageCommon.ts'
 import { audit } from '../telemetry/audit.ts'
 

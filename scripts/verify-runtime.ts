@@ -18,9 +18,11 @@ const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 20
 const tenantId = randomUUID()
 const id = { issuer: 'fixture', subject: 'test-user', expires: Math.floor(Date.now() / 1000) + 300 }
 const encode = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url')
-const data =
-  encode({ alg: 'RS256' }) + '.' + encode({ iss: id.issuer, sub: id.subject, aud: 'lake', exp: id.expires })
-const token = data + '.' + sign('RSA-SHA256', Buffer.from(data), privateKey).toString('base64url')
+function tokenFor(subject: string) {
+  const data = encode({ alg: 'RS256' }) + '.' + encode({ iss: id.issuer, sub: subject, aud: 'lake', exp: id.expires })
+  return data + '.' + sign('RSA-SHA256', Buffer.from(data), privateKey).toString('base64url')
+}
+const token = tokenFor(id.subject)
 const logins: string[] = []
 const runs = []
 try {
@@ -55,19 +57,38 @@ try {
         assert.equal((await fetch(base + '/live')).status, 200)
         assert.equal((await fetch(base + '/ready')).status, 200)
         const headers = { 'x-tenant-id': tenantId, Authorization: 'Bearer ' + token }
-        assert.equal((await fetch(base + '/session', { headers })).status, worker ? 404 : 200)
+        assert.equal((await fetch(base + '/v1/session', { headers })).status, worker ? 404 : 200)
         if (!worker) {
-          const resp = await fetch(base + '/session', {
+          assert.equal((await fetch(base + '/session', { headers })).status, 404)
+          assert.equal((await fetch(base + '/workspaces', { method: 'POST', headers })).status, 404)
+          const resp = await fetch(base + '/v1/session', {
             headers: { ...headers, 'x-tenant-id': randomUUID() },
           })
           assert.equal(resp.status, 403)
           assert(!(await resp.text()).includes(token))
-          if (cycle === 1)
-            assert.equal(
-              (await fetch(base + '/workspaces', { method: 'POST', headers, body: '{"name":"Payments"}' }))
-                .status,
-              200,
-            )
+          if (cycle === 1) {
+            const post = async (path: string, body: object, bearer = token, status = 201) => {
+              const response = await fetch(base + '/v1' + path, {
+                method: 'POST',
+                headers: {
+                  ...headers,
+                  Authorization: 'Bearer ' + bearer,
+                  'content-type': 'application/json',
+                  'idempotency-key': randomUUID(),
+                },
+                body: JSON.stringify(body),
+              })
+              assert.equal(response.status, status, path)
+              return response.json()
+            }
+            const { workspace_id } = await post('/workspaces', { name: 'Payments' })
+            const subject = 'invited-user'
+            const { principal_id } = await post('/principals', { issuer: id.issuer, subject, display_name: 'Tester' })
+            const { invitation_id } = await post('/invitations', {
+              workspace_id, principal_id, role: 'member', expires_at: new Date(Date.now() + 60000).toISOString(),
+            })
+            await post('/invitations/' + invitation_id + '/accept', {}, tokenFor(subject), 202)
+          }
         }
         await chmod(root, 0o755)
         assert.equal((await fetch(base + '/ready')).status, 503)
@@ -120,6 +141,7 @@ try {
     'uploads',
     'documents',
     'source_grants',
+    'invitations',
     'memberships',
     'outbox',
     'heads',

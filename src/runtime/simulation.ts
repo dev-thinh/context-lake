@@ -1,8 +1,7 @@
 // Opt-in offline harness. The registered adapter performs no network or vault I/O.
 import { createHmac } from 'node:crypto'
 import { ConnectorRegistry } from '../connectors/registry.ts'
-import { check } from '../connections/manage.ts'
-import { origins } from '../http/connections.ts'
+import { check, origins } from '../connections/manage.ts'
 import type { Dispatch } from './dispatch.ts'
 import type { PullConnector } from '../sources/contract.ts'
 

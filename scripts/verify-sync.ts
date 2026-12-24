@@ -26,8 +26,11 @@ export async function verifySync(tenantId: string, actorId: string, token: strin
     const address = api.address()
     assert(address && typeof address !== 'string')
     const request = async (path: string, body?: unknown) => {
-      const resp = await fetch('http://127.0.0.1:' + address.port + path, {
-        headers: { authorization: 'Bearer ' + token, 'x-tenant-id': tenantId },
+      const resp = await fetch('http://127.0.0.1:' + address.port + '/v1' + path, {
+        headers: {
+          authorization: 'Bearer ' + token, 'x-tenant-id': tenantId,
+          ...(body ? { 'content-type': 'application/json', 'idempotency-key': randomUUID() } : {}),
+        },
         method: body ? 'POST' : 'GET',
         body: JSON.stringify(body),
       })
@@ -39,8 +42,8 @@ export async function verifySync(tenantId: string, actorId: string, token: strin
     const wait = async (id: string) => {
       for (let i = 0; i < 80; i++) {
         const status = await request('/operations/' + id)
-        if (status.stage === 'complete' || status.state === 'complete') return status
-        assert(![status.state, status.stage].includes('failed'))
+        if (status.state === 'succeeded') return status
+        assert(!['failed', 'cancelled'].includes(status.state))
         await new Promise((resolve) => setTimeout(resolve, 150))
       }
       throw Error('operation_timeout')
@@ -59,12 +62,12 @@ export async function verifySync(tenantId: string, actorId: string, token: strin
     assert.equal(replies.filter((r) => r.status === 202).length, 1)
     const { operation_id, document_id } = await replies.find((r) => r.ok)!.json()
     for (let j = 0; j < 80; j++) {
-      const op = await request('/v1/operations/' + operation_id)
+      const op = await request('/operations/' + operation_id)
       if (op.state === 'succeeded') break
       assert.equal(op.state, 'queued')
       await new Promise((resolve) => setTimeout(resolve, 150))
     }
-    assert.equal((await request('/v1/documents/' + document_id + '/search?q=needle')).items.length, 24)
+    assert.equal((await request('/documents/' + document_id + '/search?q=needle')).items.length, 24)
     console.log('PASS P3 concurrent 6 MiB uploads and private search')
     const runGraph = (...args: string[]) =>
       JSON.parse(
@@ -108,24 +111,30 @@ export async function verifySync(tenantId: string, actorId: string, token: strin
       auth_type: 'oauth_client_credentials',
       secret_ref,
     })
-    await wait((await request('/connections/' + connection_id + '/test', {})).operation_id)
-    const { discovery_id } = await wait(
-      (await request('/connections/' + connection_id + '/discover', {})).operation_id,
-    )
+    const connection = '/connections/' + connection_id
+    await request(connection + '/test', {})
+    for (let i = 0; (await request(connection)).status !== 'verified'; i++) {
+      assert(i < 80, 'connection verification timeout')
+      await new Promise((resolve) => setTimeout(resolve, 150))
+    }
+    const discovery = await request(connection + '/discover', {})
+    await wait(discovery.operation_id)
+    const { discovery_id } = discovery
     const catalog = await request('/discoveries/' + discovery_id)
-    assert.equal(catalog.catalog[0].partition, 'demo')
+    assert.equal(catalog.partitions[0].partition, 'demo')
     const proposal = {
       connection_id,
       discovery_id,
-      interval_ms: 60000,
+      sync_policy: { interval_seconds: 600, reconcile_seconds: 86400 },
+      embedding_policy: { mode: 'off' },
       selection: [{ partition: 'demo', fields: ['title'] }],
     }
-    const { fingerprint } = await request('/sources/preview', proposal)
     const [a, b] = await Promise.all(
-      [1, 2].map(() => request('/sources', { ...proposal, workspace_id, name: 'Demo', fingerprint })),
+      [1, 2].map(() => request('/sources', { ...proposal, workspace_id, name: 'Demo' })),
     )
     assert.equal(a.source_id, b.source_id)
-    assert.equal((await wait(a.source_id)).parts[0].coverage, 'complete')
+    await wait(a.operation_id ?? b.operation_id)
+    assert.equal((await request('/sources/' + a.source_id + '/status')).coverage, 'complete')
     console.log('PASS P2 runtime: test, discovery, approval race, worker and status')
   } finally {
     api.close()

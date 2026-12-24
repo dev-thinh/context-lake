@@ -1,8 +1,4 @@
 import type { Sql } from '../db/transaction.ts'
-import { randomUUID } from 'node:crypto'
-export function denial() {
-  return { trace_id: randomUUID(), reason: 'forbidden', outcome: 'denied' } as const
-}
 export async function audit(
   db: Sql,
   target: string,

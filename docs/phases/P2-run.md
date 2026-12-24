@@ -28,18 +28,18 @@ Lệnh verify:runtime tạo tenant tạm, hai login không sở hữu bảng, AP
 | P2-03 | [Quét](../../src/sync/scan.ts) chốt cửa sổ từng partition. Adapter hỗ trợ delta phải trả lower trước mốc cũ. SDK loại trùng, kiểm tra chuỗi trang và bằng chứng cuối. So ID và native version với danh sách kỳ vọng độc lập trong fixture. |
 | P2-04 | [Inbox](../../src/sync/inbox.ts) dùng bộ đếm received và finished để giữ tín hiệu đến khi worker sắp kết thúc. Quét bù theo lịch và đối soát mỗi ngày. Webhook chỉ kích hoạt đọc lại. |
 | P2-05 | Lưu hash nội dung và checkpoint trong cùng giao dịch theo partition, epoch và fingerprint. Khởi động lại từ checkpoint đã commit. Refresh một ID đọc cửa sổ và chỉ ghi ID đó. Không suy ra xóa từ lỗi hoặc thiếu hàng. Chỉ thay inventory khi snapshot đã kiểm chứng hoặc xử lý xóa tường minh có bằng chứng. |
-| P2-06 | [Lease và quota](../../src/sync/lease.ts) giữ trước ngân sách khi claim, cùng giao dịch chuyển sang running. Kiểm tra generation trước mỗi lượt đọc và khi ghi. Theo dõi coverage, thời điểm thành công và số trang tạm qua [HTTP](../../src/http/connections.ts). |
+| P2-06 | [Lease và quota](../../src/sync/lease.ts) giữ trước ngân sách khi claim, cùng giao dịch chuyển sang running. Kiểm tra generation trước mỗi lượt đọc và khi ghi. Theo dõi coverage, thời điểm thành công và số trang tạm qua [HTTP](../../src/http/manageSources.ts). |
 
 ## Vận hành bản mô phỏng
 
 Mặc định API từ chối mọi origin và worker chỉ phục vụ health check. CONNECTION_ORIGINS là JSON ánh xạ HTTPS origin đã cho phép tới ID instance dự kiến. Để chạy worker thử trên lake_test, đặt P2_SIMULATION riêng cho worker theo [cấu hình fixture](../../src/runtime/simulation.ts). Cần actor với tenantId và actorId đã tồn tại, refs ánh xạ từng origin tới reference giả dạng `vault://<tenant-uuid>/<name>` và signingKey thử riêng dài ít nhất 32 ký tự. Không dùng bí mật thật. Mỗi worker thử phục vụ một tenant.
 
-Đường gọi nội bộ hiện tại dùng bearer và X-Tenant-Id trên API. Đây là tập con thử nghiệm của REST. [OpenAPI](../contracts/openapi.json) vẫn là đích cho P6. Lịch dùng interval_ms từ 60.000 đến 86.400.000 và filterId là tên bộ lọc đã được duyệt.
+API dùng bearer và X-Tenant-Id. Gửi Idempotency-Key cho thao tác ghi theo [OpenAPI](../contracts/openapi.json).
 
-1. POST /connections với ConnectionInput. POST /connections/{id}/test rồi POST /connections/{id}/discover, mỗi lần chờ GET /operations/{id} hoàn tất. GET /discoveries/{id} chỉ trả metadata được phép.
-2. POST /sources/preview với connection_id, discovery_id, selection và interval_ms. POST /sources với cùng dữ liệu và fingerprint, workspace_id, name. Thay đổi phạm vi cần xem trước và duyệt lại.
-3. POST /sources/{id}/refresh với workspace_id, access_domain_id và external_id tùy chọn. POST /sources/{id}/sync yêu cầu quét toàn bộ. GET /sources/{id}/status trả trạng thái stream gần nhất. Dùng source_id làm ID thao tác cho POST /operations/{id}/cancel hoặc /retry.
-4. PATCH /connections/{id} nhận secret_ref mới. POST /connections/{id}/pause tạm dừng. DELETE gỡ liên kết bằng trạng thái removed và giữ lịch sử. Kiểm tra, khám phá và duyệt lại sau khi đổi credential.
+1. POST /v1/connections rồi POST /v1/connections/{id}/test. Kiểm tra GET /v1/connections/{id} đến khi status là verified.
+2. POST /v1/connections/{id}/discover. Chờ GET /v1/operations/{operation_id} thành công rồi lấy metadata qua GET /v1/discoveries/{discovery_id}.
+3. POST /v1/sources với workspace_id, name, connection_id, discovery_id, selection, sync_policy và embedding_policy. Theo dõi operation_id trả về và GET /v1/sources/{id}/status.
+4. PATCH /v1/connections/{id} để đổi credential. Kiểm tra, khám phá và duyệt lại sau khi đổi.
 5. Worker thử nhận POST /connections/{id}/events, tối đa 8192 byte. Thân JSON gồm source, partition và event. X-Timestamp là mili giây Unix trong cửa sổ 5 phút. X-Signature là HMAC-SHA256 dạng hex của ID connection, dấu chấm, timestamp, dấu chấm và byte thân gốc. Khóa theo connection do fixture dẫn xuất bằng HMAC-SHA256 từ signingKey và ID connection. Chỉ xác nhận sau commit.
 
 ## Ngân sách và giới hạn
