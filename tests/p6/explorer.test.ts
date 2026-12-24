@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 // @ts-expect-error The web client uses ES modules directly in Chromium.
-import { edgeLanes, mergeGraph, evidence, warning, ruleIntent, fieldIntent, fieldEffect, fieldDependencies } from '../../apps/web/graph.js'
+import { edgeLanes, mergeGraph, evidence, warning, transferIntent, excerptTitle, ruleIntent, fieldIntent, fieldEffect, fieldDependencies } from '../../apps/web/graph.js'
 import { fieldIntent as apiFieldIntent } from '../../src/context/fieldImpact.ts'
 
 it('routes field impact to table dependencies, skipping unrelated Markdown and sibling rules', async () => {
@@ -111,4 +111,28 @@ it('wraps large fan-outs and preserves pinned positions without collisions', () 
       positions.some((b) => a !== b && Math.abs(a.x - b.x) < 204 && Math.abs(a.y - b.y) < 68),
     ),
   ).toBe(false)
+})
+
+it('separates group transfers from document snippets and explains evidence limits', () => {
+  expect(transferIntent('Một Incident chuyển từ nhóm A sang nhóm B rồi quay lại sau 12 phút?'))
+    .toEqual({ table: 'incident', field: 'assignment_group' })
+  expect(transferIntent('Chuyển từ nhóm A sang nhóm B')).toBeUndefined()
+  expect(transferIntent('Số Incident của nhóm B')).toBeUndefined()
+  expect(excerptTitle({ kind: 'section', name: 'Previous heading', excerpt: 'Next title\n======\nText' }))
+    .toBe('Next title')
+  const result = { truncated: true, stop_reason: 'visit_limit' }
+  expect(warning({ ...result, ticket: 't', items: [{}, {}, {}, {}] })).toContain('4 trích đoạn')
+  expect(warning(result)).toContain('giới hạn duyệt đồ thị')
+})
+
+it('does not treat the Vietnamese pronoun tôi as a table selector and resolves both journal fields', () => {
+  const question = 'Tôi định tạo một Business Rule trên Incident để tự động sao chép toàn bộ Work Notes sang Additional Comments mỗi khi ticket được cập nhật.'
+  expect(ruleIntent(question)).toEqual({ table: 'incident' })
+  expect(ruleIntent('Tôi định tạo một Business Rule')).toBeUndefined()
+  expect(ruleIntent('Toi muon tao Business Rule tren bang u_request')).toEqual({table:'u_request'})
+  for (const parse of [fieldIntent, apiFieldIntent]) {
+    expect(parse(question)).toEqual({table:'incident',field:'work_notes',fields:['work_notes','comments']})
+    expect(parse('Business Rule trên Incident đọc Additional Comments')).toEqual({table:'incident',field:'comments'})
+    expect(parse('Business Rule trên Incident đọc work_notes')).toEqual({table:'incident',field:'work_notes'})
+  }
 })

@@ -6,6 +6,7 @@ const assets = new Set([
   'index.html',
   'app.js',
   'graph.js',
+  'src/context/intent.js',
   'impact.js',
   'graph-renderer.js',
   'console.js',
@@ -52,7 +53,7 @@ export async function web(req: IncomingMessage, res: ServerResponse) {
     const content =
       name === 'icons.svg'
         ? (sprite ??= icons())
-        : await readFile(new URL('../../apps/web/' + name, import.meta.url))
+        : await readFile(new URL(name === 'src/context/intent.js' ? '../context/intent.js' : '../../apps/web/' + name, import.meta.url))
     res.setHeader(
       'content-security-policy',
       "default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'",

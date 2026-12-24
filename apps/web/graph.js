@@ -1,3 +1,5 @@
+import { fieldIntent } from '../../src/context/intent.js'
+export { fieldIntent }
 import { renderer, visibleGraph } from './graph-renderer.js'
 import { el, box, icon, btn, field, dialog, select, input, svg, run, artwork } from './ui.js'
 
@@ -135,7 +137,9 @@ export const warning = (r) =>
           edge_limit: 'Giới hạn số cạnh',
           token_limit: 'Giới hạn dung lượng',
           hop_limit: 'Giới hạn số bước',
-          visit_limit: 'Phạm vi quá rộng',
+          visit_limit: r.ticket && r.items?.length
+            ? 'Đang hiển thị ' + r.items.length + ' trích đoạn đã chọn. Có thể còn nguồn liên quan.'
+            : 'Đã đạt giới hạn duyệt đồ thị. Hãy chọn ít nguồn hoặc nút hơn.',
         })[code] || code,
     )
     .join(' · ')
@@ -502,6 +506,7 @@ export async function explorer(root, ctx, view) {
     fit()
   })
   const chat = assistant({
+    personalIds: ctx.available.filter(s => s.personal).map(s => s.source_id),
     serviceIds: ctx.available.filter(s => s.provider === 'servicenow').map(s => s.source_id),
     manageSources: () => navigate('sources'),
     post,
@@ -1872,9 +1877,12 @@ export function ruleIntent(question, node) {
   const text = question.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
   if (/^(?:(?:co |tong cong co )?bao nhieu|how many|dem|so luong) (active )?(business rules?|quy tac nghiep vu)( dang bat| dang hoat dong| active)?[?.!]*$/.test(text.trim())) return
   if (!/\b(?:business\s*rules?|rules?|quy tac)\b/.test(text)) return
-  const table = text.match(/\b(?:bang|table|den|toi|tren|cho|cua|on|for|affecting|affect)\s+(?:bang\s+|table\s+)?[\x60"']?([a-z_]\w*)/)?.[1]
-    || text.match(/\b([a-z_]\w*)\s+business\s*rules?\b/)?.[1]
-    || text.match(/\b(incident|task|problem|change_request)\b/)?.[1]
+  // Prefer an explicit table over prepositions. After accent folding,
+  // "tôi" (I) and "tới" (to) are identical.
+  const table = text.match(/\b(?:bang|table|tren|on|for|affecting|affect)\s+(?:bang\s+|table\s+)?[\x60"']?([a-z_]\w*)/)?.[1]
+    || text.match(/\b(incident|task|problem|change_request|sc_task|sc_req_item|sc_request|cmdb_ci)\b/)?.[1]
+    || text.match(/\b(?:den|anh huong toi|tac dong toi|cho|cua)\s+[\x60"']?([a-z_]\w*)/)?.[1]
+    || text.match(/^\s*([a-z_]\w*)\s+business\s*rules?\b/)?.[1]
   const explicit = table && !['cac','list','all','the','nao','nay','this','co'].includes(table) && table
   const selected = node?.kind === 'table' && node
   if (selected && (!explicit || explicit === selected.name.toLowerCase()))
@@ -1882,30 +1890,18 @@ export function ruleIntent(question, node) {
   if (explicit) return { table: explicit }
 }
 
-// Resolve a technical field before looking for prose. Do not use the focused
-// table for a global question or guess an inheritance chain from a field name.
-export function fieldIntent(question) {
-  const text = question.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d')
-    .replace(/[\x60"']/g,'').replace(/\s+/g,' ').trim()
-  if (!/\b(?:anh huong|tac dong|thay doi|doi|cap nhat|impact|affect\w*|chang\w*|update|rule\w*|ghi|doc)\b/.test(text)) return
-  const qualified = text.match(/\b([a-z][a-z0-9_]*)\.([a-z][a-z0-9_]*)\b/)
-  if (qualified && !['current','previous'].includes(qualified[1]))
-    return { table: qualified[1], field: qualified[2] }
-  const table = text.match(/\b(incident|task|problem|change_request|sc_task|sc_req_item|sc_request|cmdb_ci)\b/)?.[1]
-    ?? text.match(/\b(?:bang|table|tren|on)\s+(?:bang |table )?([a-z][a-z0-9_]*)\b/)?.[1]
-  const aliases = [
-    ['assignment_group', /\b(?:assignment[ _-]+group|nhom (?:phan cong|duoc giao|xu ly))\b/],
-    ['assigned_to', /\b(?:assigned[ _-]+to|nguoi (?:duoc giao|xu ly))\b/],
-    ['short_description', /\bshort[ _-]+description\b/],
-    ['cmdb_ci', /\b(?:configuration item|cmdb_ci)\b/],
-    ['priority', /\b(?:priority|do uu tien)\b/],
-    ['state', /\b(?:state|trang thai)\b/],
-  ]
-  const field = aliases.find(([, pattern]) => pattern.test(text))?.[0]
-    ?? text.match(/\b(?:field|truong) ([a-z][a-z0-9_]*)\b/)?.[1]
-    ?? text.match(/\b[a-z][a-z0-9]*_\w+\b/g)?.find(k => k !== table)
-    ?? text.match(/\b(?:thay doi|doi|change|changing|update) ([a-z][a-z0-9_]*) (?:tren|on|in)\b/)?.[1]
-  if (field && table && field !== table) return { table, field }
+// A scenario can need both a configuration lookup and document evidence.
+export function transferIntent(question) {
+  const text = question.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd')
+  const table = text.match(/\b(incident|task|problem|change_request|sc_task|sc_req_item|sc_request)\b/)?.[1]
+  if (table && /\b(?:chuyen|dieu chuyen|luan chuyen) (?:tu |qua |sang )?nhom\b|\bfrom group .{1,50} to group\b/.test(text))
+    return { table, field: 'assignment_group' }
+}
+
+export function excerptTitle(hit) {
+  if (hit.kind !== 'section') return hit.name
+  // A Setext heading may have been indexed as the first line of the body.
+  return hit.excerpt.match(/^([^\n]{1,160})\n(?:={3,}|-{3,})[ \t]*(?:\n|$)/)?.[1] || hit.name
 }
 
 export async function fieldDependencies(post, intent, sourceIds) {
@@ -2007,7 +2003,7 @@ export function fieldEffect(field, record) {
   return { facts, evidence: evidence.filter(p => p.excerpt && /#(?:script|condition|filter_condition|template|abort_action)@/.test(p.locator)) }
 }
 
-export function assistant({ post, signal, sources, serviceIds, manageSources, sourceName, warning, current, open, onHide, locate, pick, upload }) {
+export function assistant({ post, signal, sources, personalIds = [], serviceIds, manageSources, sourceName, warning, current, open, onHide, locate, pick, upload }) {
   const panel = el('aside', 'assistant')
   panel.hidden = true
   panel.setAttribute('aria-label', 'Hỏi đáp theo nguồn')
@@ -2141,15 +2137,16 @@ export function assistant({ post, signal, sources, serviceIds, manageSources, so
       return
     }
     answer.textContent = 'Đang kiểm tra quan hệ của ' + intent.table + '.' + intent.field + '…'
+    const requested = intent.fields ?? [intent.field]
     const report = ids.length === 1 ? await post('graph/analyze', {
-      source_id: ids[0], table: intent.table, fields: [intent.field], detail: 'evidence', depth: 1, max_tokens: 12000
+      source_id: ids[0], table: intent.table, fields: requested, detail: 'evidence', depth: 1, max_tokens: 12000
     }) : null
     const data = report ? {
       target: report.fields.length ? { ...report.fields[0], source_id: ids[0] } : null,
       tables: report.lineage, missing: !report.fields.length, partial: report.partial,
       rows: report.objects.filter(o => o.kind === 'business_rule').map(o => ({
         ...o, target: o.table, category: o.inherited ? 'parent' : 'direct',
-        relations: new Set(o.links.filter(e => e.field === report.fields[0]?.name).map(e => e.relation))
+        relations: new Set(o.links.filter(e => report.fields.some(f => f.name === e.field)).map(e => e.relation))
       }))
     } : await fieldDependencies(post, intent, ids)
     signal.throwIfAborted()
@@ -2172,11 +2169,16 @@ export function assistant({ post, signal, sources, serviceIds, manageSources, so
     const enabled = rows.filter(r => r.active === true)
     const direct = enabled.filter(r => r.category === 'direct').length
     const parent = enabled.length - direct
+    const resolved = report?.fields ?? [target]
+    const names = resolved.map(f => f.name.split('.').at(-1))
+    const missing = requested.filter(name => !names.includes(name))
+    if (missing.length) reply.append(el('small', '', 'Chưa phân tích được ' + missing.join(', ') + '.'))
     answer.textContent = rows.length
-      ? 'Đổi ' + intent.field + ' trên ' + intent.table + ' liên quan đến ' + enabled.length +
+      ? 'Đổi ' + names.join(', ') + ' trên ' + intent.table + ' liên quan đến ' + enabled.length +
         ' Business Rule đang bật (' + direct + ' trực tiếp, ' + parent + ' từ bảng cha).'
       : 'Chưa tìm thấy Business Rule đọc hoặc ghi trường này trong phần đồ thị đã kiểm tra.'
-    reply.append(btn(target.name + ' · ' + sourceName(target.source_id), 'database', () => locate(target.id), 'citation'))
+    for (const field of resolved)
+      reply.append(btn(field.name + ' · ' + sourceName(target.source_id), 'database', () => locate(field.id), 'citation'))
     if (data.partial) reply.append(el('small', '', 'Chưa kiểm tra được toàn bộ quan hệ. Kết quả có thể thiếu.'))
     for (const o of report?.objects || []) {
       if (o.kind !== 'business_rule') reply.append(btn(o.kind + ' · ' + o.name, 'arrow-up-right', () => locate(o.id), 'citation'))
@@ -2203,7 +2205,9 @@ export function assistant({ post, signal, sources, serviceIds, manageSources, so
     if (incomplete) reply.append(el('small', '', 'Chỉ phân tích tối đa 6 rule đang bật. Một số đoạn mã hoặc điều kiện có thể bị thiếu.'))
     for (const rule of rows) {
       const record = details.get(rule.id)
-      const { facts, evidence } = fieldEffect(intent.field, record)
+      const effects = names.map(name => fieldEffect(name, record))
+      const facts = new Set(effects.flatMap(e => e.facts))
+      const evidence = effects[0].evidence
       const label = rule.active === true ? '' : rule.active === false ? ' · Đã tắt' : ' · Chưa rõ trạng thái'
       const item = box('effect-item', btn(rule.name, 'arrow-up-right', () => locate(rule.id), 'citation'),
         el('small', '', rule.target + ' · ' + [...rule.relations].map(r => r === 'writes' ? 'Ghi' : 'Đọc').join(' và ') + label))
@@ -2245,17 +2249,31 @@ export function assistant({ post, signal, sources, serviceIds, manageSources, so
           reply.append(el('small', '', sourceName(group.source_id) + ' · ' + group.count.toLocaleString('vi-VN') + ' nút'))
         return
       }
-      const field = target?.field ? target : !target && !node && !relations && fieldIntent(question)
-      if (field) {
+      const transfer = !node && !target && !relations && transferIntent(question)
+      const field = target?.field ? target : !target && !node && !relations && !transfer && fieldIntent(question)
+      const review = !target && field && /\b(?:co nen|toi dinh|toi muon|de xuat|trien khai|tu dong|cai thien|rui ro|khuyen nghi|should|recommend\w*|risks?|plan to)\b/.test(normalized)
+      if (field && !review) {
         previous = undefined
         await answerField(field, answer, reply)
         return
       }
-      const intent = target || (!relations && ruleIntent(question, node))
+      const intent = target || (!review && !transfer && !relations && ruleIntent(question, node))
       if (intent) {
         previous = undefined
         await answerRules(intent, answer, reply)
         return
+      }
+      if (transfer || review) {
+        const summary = el('p')
+        const rules = el('details', 'rule-details', el('summary', '', 'Xem cấu hình và bằng chứng ServiceNow'))
+        reply.append(summary, rules)
+        try {
+          await answerField(transfer || field, summary, rules)
+          signal.throwIfAborted()
+        } catch (error) {
+          if (signal.aborted) return
+          summary.textContent = 'Chưa kiểm tra được cấu hình ServiceNow. ' + error.message
+        }
       }
       const data = relations
         ? await post('graph/expand', { root_ids: [node.id], direction: 'both', depth: 1, limit_edges: 8 })
@@ -2287,10 +2305,14 @@ export function assistant({ post, signal, sources, serviceIds, manageSources, so
       }
       const passages = data.items.map((hit, i) => {
         const passage = hit.excerpt
-        const link = btn('[' + (i + 1) + '] ' + hit.name, 'arrow-up-right', () => locate(hit.id), 'citation')
+        const state = hit.validity
+        const personal = personalIds.includes(hit.source_id) ? 'Cá nhân · ' : ''
+        const label = state && ({ draft: 'Bản nháp', expired: 'Hết hiệu lực', future: 'Chưa có hiệu lực',
+          current: 'Có hiệu lực' + (state.from ? ' từ ' + state.from.split('-').reverse().join('/') : '') })[state.status]
+        const link = btn('[' + (i + 1) + '] ' + personal + (label ? label + ' · ' : '') + excerptTitle(hit), 'arrow-up-right', () => locate(hit.id), 'citation')
         const detail = el('details', '', el('summary', '', sourceName(hit.source_id) + ' · ' + (hit.locator || 'Trích đoạn')),
           el('blockquote', '', passage))
-        detail.open = i === 0
+        detail.open = !review && (i === 0 || hit.match === 'reference')
         reply.append(link, detail)
         return passage
       })
@@ -2301,7 +2323,12 @@ export function assistant({ post, signal, sources, serviceIds, manageSources, so
         answer.textContent = result.answer
           ? result.answer + ' [' + result.citation + ']'
           : 'Chưa đủ bằng chứng để kết luận. Bạn có thể kiểm tra các đoạn dưới đây.'
-        if (result.citation) reply.querySelectorAll('details').forEach((d, i) => d.open = i + 1 === result.citation)
+        if (review && result.answer) {
+          reply.prepend(el('small', 'muted', 'Phân tích của AI · đối chiếu với nguồn bên dưới'))
+          answer.style.whiteSpace = 'pre-line'
+        }
+        if (!review && result.citation) reply.querySelectorAll(':scope > details:not(.rule-details)').forEach((d, i) =>
+          d.open = i + 1 === result.citation || data.items[i]?.match === 'reference')
       } catch (err) {
         if (signal.aborted) return
         answer.textContent = err.code === 'RATE_LIMITED' ? 'AI đang bận. Xem nguồn bên dưới.'

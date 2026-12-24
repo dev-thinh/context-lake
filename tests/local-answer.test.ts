@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { prompt, verifiedCitation, localAnswer, conflictingPassages } from '../src/http/localAnswer.ts'
+import { prompt, citedReview, verifiedCitation, localAnswer, conflictingPassages } from '../src/http/localAnswer.ts'
 
 const passages = ['Hoàn tiền do nhóm Kế toán phê duyệt.', 'Bộ phận Hỗ trợ tiếp nhận yêu cầu.']
 const response = { citation: 1, quote: 'nhóm Kế toán', answer: 'Nhóm Kế toán.' }
@@ -37,4 +37,16 @@ it('rejects an invented assignment even if the citation is real', () => {
   const quote = 'Bộ phận Hỗ trợ tiếp nhận yêu cầu.'
   const raw = JSON.stringify({ citation: 2, quote, answer: 'Bộ phận Hỗ trợ duyệt hoàn tiền.' })
   expect(verifiedCitation(raw, passages, 'Ai duyệt hoàn tiền?').answer).toBeNull()
+})
+
+it('allows generated advice about different fields but binds its evidence to an original sentence', () => {
+  const quote = 'Chỉ khi có xác nhận mới được đổi priority.'
+  const question = 'Tôi định thay đổi incident.priority tự động, có nên triển khai?'
+  const input = {question, passages: ['Cấm sửa state.', quote]}
+  const advice = 'Nên kiểm tra xác nhận trước khi cập nhật.'
+  expect(prompt(input).format.required).toContain('advice')
+  expect(prompt({...input,question:'Rule nào đọc incident.priority?'}).format.required).not.toContain('advice')
+  expect(citedReview(JSON.stringify({quote,advice}),input)).toEqual({answer:advice+'\n\n“'+quote+'”',citation:2})
+  for (const invalid of [{quote:'được đổi priority.'},{advice:'Đợi 30 ngày.'},{advice:'Bật u_unverified.'},{advice:'Xem [3].'}])
+    expect(citedReview(JSON.stringify({quote,advice,...invalid}),input).answer).toBeNull()
 })
