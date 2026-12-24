@@ -31,7 +31,7 @@ export const scriptFields = [
 export const extractor = 'structure-v5'
 const technical = /^[a-zA-Z_][a-zA-Z0-9_]*$/
 const id = /^[0-9a-f]{32}$/
-export function receiverField(kind: string, fields: Record<string, unknown>) {
+function receiverField(kind: string, fields: Record<string, unknown>) {
   return kind === 'acl' || kind === 'dictionary_override'
     ? 'name'
     : Object.hasOwn(fields, 'collection')

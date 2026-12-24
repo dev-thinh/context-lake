@@ -3,9 +3,6 @@ import type { ResourceRef, SourceEpoch } from '../resources/identity.ts'
 import { authorizedCode, extractor, structure, type Input } from './structure.ts'
 
 export type IndexEntry = { ref: ResourceRef & { versionId: string }; input?: Input }
-export function indexVersion(db: Sql, ref: IndexEntry['ref'], input?: Input) {
-  return indexVersions(db, ref, [{ ref, input }])
-}
 export async function indexVersions(db: Sql, s: SourceEpoch, batch: IndexEntry[]) {
   if (!batch.length) return
   const args = [s.sourceId, s.epoch]
