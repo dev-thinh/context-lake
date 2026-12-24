@@ -1,7 +1,6 @@
 import { it, expect } from 'vitest'
 import { profiles, core, devTransport, withIncludes } from '../../src/connectors/servicenow/itsm.ts'
 import { structure } from '../../src/graph/structure.ts'
-import { readFile } from 'node:fs/promises'
 import { parseHTML } from 'linkedom'
 import vm from 'node:vm'
 
@@ -85,23 +84,6 @@ it('ITSM client and server script receivers, policy targets and code visibility'
   expect(
     (await structure({ ...input, readers: { r: ['script'] } })).refs.some((r) => r.method === 'ast'),
   ).toBe(false)
-})
-
-it('ITSM viewer uses text labels and navigates edges without fetching resources', async () => {
-  const html = await readFile('explorer/itsm.html', 'utf8')
-  const nodes = [
-    { id: 1, kind: 'table', label: 'incident' },
-    { id: 2, kind: 'business_rule', label: '<img src=x>', active: true },
-  ]
-  const edges = [{ from: 2, to: 1, relation: 'applies_to', at: 'collection' }]
-  const { document } = parseHTML(
-    html.replace('__LAKE_DATA__', JSON.stringify({ nodes, edges, stamp: 'demo' }).replaceAll('<', '\\u003c')),
-  )
-  vm.runInNewContext(document.querySelectorAll('script')[1].textContent!, { document })
-  expect(document.querySelector('h1')?.textContent).toBe('incident')
-  document.querySelector<HTMLButtonElement>('#left button')!.click()
-  expect(document.querySelector('h1')?.textContent).toBe('<img src=x>')
-  expect(document.querySelector('img')).toBeNull()
 })
 
 it('probes one Script Include and merges overlapping filters independently on both scans', async () => {

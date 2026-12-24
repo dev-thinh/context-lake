@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile, rename, mkdtemp, rm } from 'node:fs/promises'
+import { explorerHtml } from './explorer-html.ts'
+import { mkdir, writeFile, rename, mkdtemp, rm } from 'node:fs/promises'
 import type { Graph } from '../src/graph/visibility.ts'
 
 export function devBundle(graph: Graph) {
@@ -47,7 +48,7 @@ export function devBundle(graph: Graph) {
 
 export async function exportDevGraph(graph: Graph) {
   const data = JSON.stringify(devBundle(graph))
-  const template = await readFile(new URL('../Graph-Explorer.html', import.meta.url), 'utf8')
+  const template = await explorerHtml()
   const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
   // Never interpolate untrusted labels as HTML or executable script.
   const literal = JSON.stringify(data).replaceAll('<', '\\u003c')

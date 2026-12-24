@@ -49,7 +49,6 @@ services:
       - ./scripts:/lake/scripts:ro
       - ./apps:/lake/apps:ro
       - ./db:/lake/db:ro
-      - ./contracts:/lake/contracts:ro
       - ./docs:/lake/docs:ro
       - ./package.json:/lake/package.json:ro
       - ./pnpm-lock.yaml:/lake/pnpm-lock.yaml:ro

@@ -18,7 +18,7 @@ Các chương thiết kế và kế hoạch mô tả mục tiêu. Đọc các h�
 
 - **Muốn kết nối ServiceNow** — Đọc [quy trình vận hành kết nối](connectors/management.md) rồi tới [OAuth, bảng, phân trang và xử lý ACL](connectors/servicenow.md). Trên ứng dụng cục bộ, xem [hướng dẫn thêm kết nối](phases/P6-run.md#nguồn-ngoài).
 - **Muốn agent bắt đầu build** — Đọc [sổ tay kỹ thuật](engineering.md), [hợp đồng truyền dữ liệu](contracts/README.md) và [P0](phases/P0.md). Khởi tạo rỗng. Đối chiếu từng task với ca nghiệm thu theo cổng.
-- **Muốn xem graph ngay** — Mở [file HTML độc lập](../Graph-Explorer.html), chọn file của bạn. Tách heading và tham chiếu rõ ràng tại trình duyệt. Không chạy mô hình, không truyền file đi.
+- **Muốn xem graph ngay** — Mở [Graph Explorer](../explorer/index.html), chọn file của bạn. Để tạo bản một tệp, chạy `node scripts/explorer-html.ts` từ gốc repo và mở `artifacts/Graph-Explorer.html`. Tách heading và tham chiếu rõ ràng tại trình duyệt. Không chạy mô hình, không truyền file đi.
 - **Muốn biết sản phẩm khi hoàn thiện có những màn hình gì** — Xem [quy trình và giao diện](product.md) và [Graph Explorer](content-graph.md).
 
 ## Đọc theo công việc

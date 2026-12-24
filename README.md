@@ -20,7 +20,7 @@
 
 **[Kiểm chứng P0 và P1](docs/phases/P1-run.md)** · Đã có API quản trị tối thiểu, worker kiểm tra trạng thái, xác thực bearer, mô hình tài nguyên và SDK chỉ đọc. Kiểm thử tự động đã chạy trên PostgreSQL 17. G0 và G1 còn chờ duyệt độc lập.
 
-**[Bắt đầu với bộ tài liệu](docs/README.md)** · [Mở Graph Explorer bản một tệp](Graph-Explorer.html) · [Kế hoạch P0–P8](docs/phases/README.md)
+**[Bắt đầu với bộ tài liệu](docs/README.md)** · [Mở Graph Explorer](explorer/index.html) · [Kế hoạch P0–P8](docs/phases/README.md)
 
 Đây là thiết kế cho một hệ thống mới. Pilot đầu tiên gồm File và ServiceNow chỉ đọc. Xem [hành trình kết nối](docs/connectors/management.md), [hồ sơ ServiceNow](docs/connectors/servicenow.md), [OpenAPI](docs/contracts/openapi.json) và [sổ tay triển khai](docs/engineering.md). Thư mục gồm tài liệu sản phẩm, kế hoạch kỹ thuật, một trình xem đồ thị dữ liệu chạy cục bộ và các bài kiểm tra trình xem. Backend production chưa được triển khai.
 

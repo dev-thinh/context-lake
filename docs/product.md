@@ -2,7 +2,7 @@
 
 [Chỉ mục](README.md) · [Đồ thị nội dung](content-graph.md) · [API](api.md) · [P6](phases/P6.md) · [P7](phases/P7.md)
 
-Thiết kế này áp dụng cho **ứng dụng production dự kiến**. Bản [HTML ngoại tuyến](../Graph-Explorer.html) chỉ mở tệp cục bộ, không có đăng nhập, credential, kết nối mạng hay lưu trữ lâu dài.
+Thiết kế này áp dụng cho **ứng dụng production dự kiến**. Bản [HTML ngoại tuyến](../explorer/index.html) chỉ mở tệp cục bộ, không có đăng nhập, credential, kết nối mạng hay lưu trữ lâu dài.
 
 ## 1. Điều hướng và màn hình trống
 

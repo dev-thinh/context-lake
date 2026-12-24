@@ -1,3 +1,4 @@
+import { explorerHtml } from './explorer-html.ts'
 import { readFile, mkdir, writeFile, rename } from 'node:fs/promises'
 import type { Graph } from '../src/graph/visibility.ts'
 import { randomUUID } from 'node:crypto'
@@ -39,9 +40,7 @@ export async function itsmHtml(graph: Graph) {
     return { a, b, type: e.relation, proof }
   })
   const [template, script] = await Promise.all(
-    ['../Graph-Explorer.html', '../explorer/itsm.js'].map((file) =>
-      readFile(new URL(file, import.meta.url), 'utf8'),
-    ),
+    [explorerHtml(), readFile(new URL('../explorer/itsm.js', import.meta.url), 'utf8')],
   )
   const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
   const data = JSON.stringify({ nodes, edges }).replaceAll('<', '\\u003c')
