@@ -55,7 +55,7 @@ export const profiles = [
   plan(
     'sys_script',
     'collection',
-    'name collection active when order action_insert action_update action_delete action_query filter_condition condition script',
+    'name collection active when order action_insert action_update action_delete action_query filter_condition condition script advanced template abort_action',
   ),
   plan('sys_script_client', 'table', 'name table type field active applies_extended order condition script'),
   plan(
@@ -125,9 +125,12 @@ export function withIncludes(names: string[]) {
   )
 }
 export function devTransport(send: Wire, user: string, password: string, includes: string[] = []) {
-  const plans = withIncludes(includes)
   ensure(user && password && !user.includes(':'), 'auth')
   const Authorization = 'Basic ' + Buffer.from(user + ':' + password).toString('base64')
+  return scopedTransport(send, includes, { Authorization })
+}
+export function scopedTransport(send: Wire, includes: string[], headers: Record<string, string> = {}) {
+  const plans = withIncludes(includes)
   const cache = new Map<string, { result: Record<string, unknown>[]; count: number }>()
   const includePlan = plans.find((p) => p.partition === 'sys_script_include')!
   const filters = [usesTable]
@@ -172,7 +175,7 @@ export function devTransport(send: Wire, user: string, password: string, include
       params.set('sysparm_display_value', 'false')
       params.set('sysparm_exclude_reference_link', 'true')
       stats.requests++
-      const res = await wire(url.pathname + '?' + params, { Authorization }, undefined, signal, cap)
+      const res = await wire(url.pathname + '?' + params, headers, undefined, signal, cap)
       stats.bytes += res.bytes ?? 0
       if (res.status === 429) throw new ConnectorError('throttled', res.retryAfterMs)
       if (res.status >= 500) throw new ConnectorError('transient')

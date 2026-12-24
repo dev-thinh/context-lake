@@ -35,12 +35,13 @@ export type Input = {
   secret_ref: string
   access_domain_id: string
 }
-export async function bind(db: Sql, input: Input, origins: OriginPolicy) {
+export async function bind(db: Sql, input: Input, origins: OriginPolicy, local = false) {
   const tenant = await requireAdmin(db)
   const { origin, container } = allowed(input.base_url, origins)
   check(
     input.provider === 'servicenow' &&
-      input.auth_type === 'oauth_client_credentials' &&
+      (input.auth_type === 'oauth_client_credentials' ||
+        (local && input.auth_type === 'pdi_basic' && /^https:\/\/dev\d+\.service-now\.com$/.test(origin))) &&
       typeof input.name === 'string' &&
       input.name.trim() &&
       input.name.length <= 160,
@@ -64,13 +65,29 @@ export async function bind(db: Sql, input: Input, origins: OriginPolicy) {
   await audit(db, connection_id, 'bind')
   return { connection_id, config_version: '1', status: 'pending' }
 }
+export const canManage = `exists(select from lake.actions g join lake.memberships m using(tenant_id,workspace_id,principal_id)
+ join lake.streams t using(tenant_id,source_id) where t.connection_id=c.connection_id and g.action='manage_connection'
+ and m.principal_id=current_setting('lake.actor_id')::uuid and (m.expires_at is null or m.expires_at>clock_timestamp())
+ and (g.expires_at is null or g.expires_at>clock_timestamp()))`
+async function manager(db: Sql, id: string) {
+  const tenant = (await db.query<{ tenant_id: string }>('select tenant_id from lake.tenants for update'))
+    .rows[0]
+  const ok = await db.query(
+    `select from lake.connections c join lake.principals p using(tenant_id)
+ where c.connection_id=$1 and p.principal_id=current_setting('lake.actor_id')::uuid and not p.locked
+ and (p.administrator or ${canManage})`,
+    [id],
+  )
+  if (!tenant || !ok.rows.length) throw Error('forbidden')
+  return tenant.tenant_id
+}
 export async function changeConnection(
   db: Sql,
   id: string,
   action: 'rotate' | 'pause' | 'remove',
   secret?: string,
 ) {
-  const tenant = await requireAdmin(db)
+  const tenant = await manager(db, id)
   if (action === 'rotate') credential(tenant, secret!)
   else check(secret === undefined)
   const result = await db.query(
@@ -95,7 +112,7 @@ export async function changeConnection(
   return result.rows[0]
 }
 export async function requestProbe(db: Sql, id: string, kind: 'test' | 'discover') {
-  const tenant = await requireAdmin(db)
+  const tenant = await manager(db, id)
   const c = (
     await db.query(
       `select config_version from lake.connections where connection_id=$1 and origin is not null and state<>'removed'
@@ -155,7 +172,7 @@ export async function preview(db: Sql, p: Proposal) {
       part &&
         (part.mandatory ?? []).every((f) => s.fields.includes(f)) &&
         s.fields.every((f) => part.fields.includes(f)) &&
-        (!s.filterId || part.filters.includes(s.filterId)),
+        (part.filters.includes('itsm-core')?s.filterId==='itsm-core':!s.filterId || part.filters.includes(s.filterId)),
     )
     return { kind: part.kind, estimatedRows: part.estimatedRows ?? null }
   })
@@ -180,14 +197,19 @@ export async function approve(
   db: Sql,
   p: Proposal,
   confirmation: string,
-  workspace: string,
+  workspace: string | undefined,
   name: string,
   now: number,
   reset = false,
 ) {
   const tenant = await requireAdmin(db)
   const s = await preview(db, p)
-  check(s.fingerprint === confirmation && workspace && typeof name === 'string' && name.trim())
+  check(
+    s.fingerprint === confirmation &&
+      (workspace === undefined || workspace) &&
+      typeof name === 'string' &&
+      name.trim(),
+  )
   const source = await registerSource(db, {
     ...s,
     name,

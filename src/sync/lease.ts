@@ -27,7 +27,13 @@ type Stream = {
   selection: Selection[]
 }
 export type Lease = Stream &
-  Connection & { start: number; deadline: number; limit: Budget; used: { requests: number; bytes: number } }
+  Connection & {
+    completed?: string[]
+    start: number
+    deadline: number
+    limit: Budget
+    used: { requests: number; bytes: number }
+  }
 export async function claim(db: Sql, now: number, limits = defaults): Promise<Lease | undefined> {
   for (const values of Object.values(limits))
     for (const n of Object.values(values))
@@ -48,8 +54,27 @@ export async function claim(db: Sql, now: number, limits = defaults): Promise<Le
  order by s.last_claim,s.source_id for update of s skip locked`,
     [now],
   )
-  const { job } = limits
   for (const row of candidates.rows) {
+    const core =
+      limits === defaults &&
+      row.provider === 'servicenow' &&
+      row.selection.every((s) => s.filterId === 'itsm-core')
+    const completed = core
+      ? (
+          await db.query<{ partition: string }>(
+            `select partition from lake.sync_parts p
+      where p.source_id=$1 and p.epoch=$2 and p.coverage='complete' and p.fingerprint=$3 and p.success_ms>=(
+        select min(extract(epoch from started_at)*1000) from lake.run_history r where r.source_id=p.source_id
+        and r.epoch=p.epoch and r.watermark=$4 and r.mode in ('initial','full','reconcile','delta') and r.state in ('failed','running','queued'))`,
+            [row.source_id, row.epoch, row.fingerprint, row.received],
+          )
+        ).rows.map((x) => x.partition)
+      : []
+    const job = core
+      ? completed.length >= row.selection.length - 1
+        ? { requests: 100, bytes: 24 * 1024 * 1024, ms: 120000 }
+        : { requests: 240, bytes: 48 * 1024 * 1024, ms: 300000 }
+      : limits.job
     const scope = {
       connection_id: row.connection_id,
       config_version: String(row.config_version),
@@ -112,6 +137,7 @@ export async function claim(db: Sql, now: number, limits = defaults): Promise<Le
     )
     return {
       ...row,
+      completed,
       config_version: String(row.config_version),
       epoch: String(row.epoch),
       generation,

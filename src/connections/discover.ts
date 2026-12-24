@@ -31,8 +31,9 @@ export type Environment = {
     budget?: WireBudget,
   ): Promise<Registration>
   catalog: Catalog
+  scopedCatalog?:(id:string)=>Catalog
 }
-export type WireBudget = { before: () => Promise<number>; charge: (bytes: number) => void }
+export type WireBudget = { includes?:string[]; before: () => Promise<number>; charge: (bytes: number) => void }
 export async function open(c: Connection, env: Environment, budget?: WireBudget) {
   const { origin, container } = allowed(c.origin, env.origins)
   check(container === c.external_container_id && c.secret_ref.startsWith('vault://' + c.tenant_id + '/'))
@@ -68,6 +69,7 @@ export async function probeNext(db: Sql, env: Environment) {
     proof = '',
     events = false,
     ok = false
+  const unavailable: { partition: string; status: string; fields: string[] }[] = []
   try {
     const entry = await open(c, env)
     const sdk = createDiscovery(
@@ -77,7 +79,8 @@ export async function probeNext(db: Sql, env: Environment) {
         connectionId: c.connection_id,
         configVersion: c.config_version,
         accessDomainId: c.permission_domain,
-        deadlineMs: env.clock.now() + 10000,
+        // Discovery checks each ServiceNow table sequentially. Keep the short single-probe limit.
+        deadlineMs: env.clock.now() + (!test && c.provider === 'servicenow' ? 120_000 : 10_000),
         maxBytes: 262144,
         maxRows: 100,
         signal: new AbortController().signal,
@@ -91,8 +94,12 @@ export async function probeNext(db: Sql, env: Environment) {
     if (!test) {
       check(c.probe_hash === proof)
       for await (const part of sdk.discover()) {
-        const rule = env.catalog.find((r) => r.partition === part.partition)
-        if (!rule || part.status !== 'available') continue
+        const rule = (env.scopedCatalog?.(c.connection_id)??env.catalog).find((r) => r.partition === part.partition)
+        if (!rule) continue
+        if (part.status !== 'available') {
+          unavailable.push({ partition: rule.partition, status: part.status, fields: [] })
+          continue
+        }
         const fields = rule.fields.filter((f) => part.fields.includes(f))
         if (fields.length) catalog.push({ ...rule, fields, estimatedRows: part.estimatedRows })
       }
@@ -111,10 +118,10 @@ export async function probeNext(db: Sql, env: Environment) {
   } else {
     discovery = (
       await db.query(
-        `insert into lake.discovery(tenant_id,connection_id,config_version,probe_hash,catalog,expires_at)
- select tenant_id,connection_id,config_version,probe_hash,$2,least(verified_until,clock_timestamp()+interval '15 minutes')
+        `insert into lake.discovery(tenant_id,connection_id,config_version,probe_hash,catalog,expires_at,unavailable,discovery_id)
+ select tenant_id,connection_id,config_version,probe_hash,$2,least(verified_until,clock_timestamp()+interval '15 minutes'),$3,$4
  from lake.connections where connection_id=$1 and verified_version=config_version and verified_until>clock_timestamp() returning discovery_id`,
-        [c.connection_id, JSON.stringify(catalog)],
+        [c.connection_id, JSON.stringify(catalog), JSON.stringify(unavailable), c.operation_id],
       )
     ).rows[0]?.discovery_id
     ok = !!discovery

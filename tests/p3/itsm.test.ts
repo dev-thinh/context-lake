@@ -1,9 +1,29 @@
 import { it, expect } from 'vitest'
-import { profiles, core, devTransport } from '../../src/connectors/servicenow/itsm.ts'
+import { profiles, core, devTransport, withIncludes } from '../../src/connectors/servicenow/itsm.ts'
 import { structure } from '../../src/graph/structure.ts'
 import { readFile } from 'node:fs/promises'
 import { parseHTML } from 'linkedom'
 import vm from 'node:vm'
+
+it('keeps ITSM metadata scoped to core tables, field ACLs and referenced code', () => {
+  const selected = withIncludes(['IncidentUtils', 'x_app.Helper'])
+  const profile = (name: string) => selected.find((p) => p.partition === name)!
+  expect(new Set(selected.map((p) => p.partition)).size).toBe(17)
+  expect(selected.some((p) => core.includes(p.partition))).toBe(false)
+  expect(profile('sys_script').fields).toEqual(
+    expect.arrayContaining(['filter_condition', 'condition', 'script']),
+  )
+  expect(profile('sys_script').matches({ collection: 'incident' })).toBe(true)
+  expect(profile('sys_script').matches({ collection: 'incident_archive' })).toBe(false)
+  expect(profile('sys_security_acl').matches({ type: 'record', name: 'task.priority' })).toBe(true)
+  expect(profile('sys_security_acl').matches({ type: 'record', name: 'task_other.priority' })).toBe(false)
+  const includes = profile('sys_script_include')
+  expect(includes.matches({ name: 'IncidentUtils' })).toBe(true)
+  expect(includes.matches({ api_name: 'x_app.Helper' })).toBe(true)
+  expect(includes.matches({ script: "new GlideRecord('incident')" })).toBe(true)
+  expect(includes.matches({ name: 'Other' })).toBe(false)
+  expect(() => withIncludes(['abc^ORactive=true'])).toThrow()
+})
 
 it('ITSM DEV restricts every GET to metadata and never follows an injected encoded query', async () => {
   expect(core.length).toBe(10)

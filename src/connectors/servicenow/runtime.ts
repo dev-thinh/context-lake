@@ -22,6 +22,7 @@ export type ConfirmedDelete = {
   proof: string
 }
 export type Config = {
+  local?: import('./local.ts').LocalSnow
   actor: Principal
   instances: Instance[]
   vaultRoot: string
@@ -65,7 +66,15 @@ export function environment(
   credentials = (i: Instance) => credential(config.vaultRoot, i),
   transport: (i: Instance) => Wire = (i) => httpsWire(i.origin, i.addresses),
   now = Date.now,
-  scoped?: {version:string; get:(path:string,signal:AbortSignal,cap:number,wire:Wire)=>ReturnType<ReturnType<TokenCache['client']>>},
+  scoped?: {
+    version: string
+    get: (
+      path: string,
+      signal: AbortSignal,
+      cap: number,
+      wire: Wire,
+    ) => ReturnType<ReturnType<TokenCache['client']>>
+  },
 ): Worker {
   const cache = new TokenCache()
   const proofs = new WeakMap<Registration, Map<string, string>>()
@@ -75,13 +84,20 @@ export function environment(
       config.instances.every((i) => i.tenant === config.actor.tenantId),
   )
   const instance = (id: string) => {
-    const i = configs.get(id)
+    const i = config.local?.instances.get(id) ?? configs.get(id)
     ensure(i && Date.parse(i.validUntil) > now(), 'forbidden')
     return i
   }
   return {
-    origins: new Map(config.instances.map((i) => [i.origin, i.container])),
+    origins: config.local?.origins ?? new Map(config.instances.map((i) => [i.origin, i.container])),
     catalog: tables,
+    scopedCatalog(id) {
+      const rules = instance(id).rules
+      return tables.map((t) => {
+        const rule = rules.find((r) => r.partition === t.partition)
+        return rule?.itsm ? { ...t, filters: ['itsm-core'], mandatory: rule.fields } : t
+      })
+    },
     clock: {
       now,
       schedule(fn, ms) {
@@ -98,7 +114,8 @@ export function environment(
           binding.version === i.version,
         'scope_changed',
       )
-      const secret = scoped ? undefined : await credentials(i)
+      const local = config.local?.instances.has(i.connection) ? config.local : undefined
+      const secret = scoped || local ? undefined : await credentials(i)
       const send = transport(i)
       const wire: Wire = async (path, headers, body, signal, cap) => {
         const available = budget ? await budget.before() : cap
@@ -107,7 +124,17 @@ export function environment(
         budget?.charge(response.bytes ?? Buffer.byteLength(JSON.stringify(response.data)))
         return response
       }
-      const { connector, independent } = adapter(i, scoped ? (path,signal,cap)=>scoped.get(path,signal,cap,wire) : cache.client(binding, secret!, wire), scoped?.version??secret!.version, now)
+      const { connector, independent } = adapter(
+        i,
+        local
+          ? local.get(i, binding, wire)
+          : scoped
+            ? (path, signal, cap) => scoped.get(path, signal, cap, wire)
+            : cache.client(binding, secret!, wire),
+        local ? i.version : (scoped?.version ?? secret!.version),
+        now,
+        budget?.includes,
+      )
       const entry = new ConnectorRegistry().register(connector, {
         implementation: 'snow-table-v1',
         normalization: '1',
@@ -147,8 +174,13 @@ export function environment(
           ensure(value.length <= 256)
           return [{ field, target: value, relation: rel, locator: change.key.externalId + '#' + field }]
         })
-        const visible=Object.fromEntries(Object.entries(readers).map(([actor,fields])=>[actor,fields.filter(f=>!codeField(f)||change.fields[f]!==null)]))
-        return { change, edges, policy: { state: 'verified', validUntil: i.validUntil, readers:visible } }
+        const visible = Object.fromEntries(
+          Object.entries(readers).map(([actor, fields]) => [
+            actor,
+            fields.filter((f) => !codeField(f) || change.fields[f] !== null),
+          ]),
+        )
+        return { change, edges, policy: { state: 'verified', validUntil: i.validUntil, readers: visible } }
       })
       const removed: string[] = []
       if (scan.mode !== 'delta' && !l.requested_id) {

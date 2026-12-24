@@ -3,6 +3,7 @@ import { ensure, instant, ConnectorError } from '../validation.ts'
 import { hash } from '../../connections/manage.ts'
 import { clean } from '../../documents/parse.ts'
 import type { Field, Profile } from '../../resources/validate.ts'
+import { profiles, withIncludes, scopedTransport } from './itsm.ts'
 import { codeField, table } from './tables.ts'
 import type { TokenCache } from './client.ts'
 
@@ -10,6 +11,8 @@ export type Rule = {
   partition: string
   fields: string[]
   canary: string
+  itsm?: boolean
+  estimatedRows?: number
   allowCode?: boolean
   extended?: boolean
 }
@@ -54,7 +57,7 @@ export function fieldsFor(i: Instance, t: Target) {
   ensure(
     rule &&
       t.fields.every((f) => rule.fields.includes(f)) &&
-      t.filterVersion === 'none' &&
+      t.filterVersion === (rule.itsm ? 'itsm-core' : 'none') &&
       t.tenantId === i.tenant &&
       t.accessDomainId === i.domain &&
       t.configVersion === i.version &&
@@ -98,7 +101,7 @@ function path(partition: string, fields: readonly string[], query: string, offse
   })
   return '/api/now/table/' + partition + '?' + params
 }
-function values(record: Record<string, unknown>, fields: readonly string[]) {
+export function values(record: Record<string, unknown>, fields: readonly string[]) {
   const result: Record<string, string | null> = {}
   for (const f of fields) {
     ensure(Object.hasOwn(record, f), 'forbidden')
@@ -127,7 +130,14 @@ export function adapter(
   get: ReturnType<TokenCache['client']>,
   secretVersion: string,
   now = Date.now,
+  includes: string[] = [],
 ) {
+  const grouped = includes.length
+    ? scopedTransport(async (url, _headers, _body, signal, cap) => {
+        const result = await get(url, signal, cap)
+        return { status: 200, count: result.count, data: { result: result.result } }
+      }, includes)
+    : undefined
   const proof = hash([i, secretVersion])
   const known = new Map<string, string>()
   const independent = new Map<string, string>()
@@ -139,6 +149,19 @@ export function adapter(
   async function canary(rule: Rule, signal: AbortSignal, cap: number) {
     requireAccess()
     table(rule.partition, rule.fields, rule.extended, rule.allowCode)
+    if (rule.itsm) {
+      const p = profiles.find((p) => p.partition === rule.partition)
+      ensure(p, 'scope_changed')
+      const query = rule.canary ? 'sys_id=' + rule.canary + '^' + p.query : p.query + '^ORDERBYsys_id'
+      const reply = await get(path(rule.partition, rule.fields, query, 0, 1), signal, cap)
+      ensure(
+        reply.result.length
+          ? p.matches(reply.result[0]) && id.test(String(reply.result[0].sys_id))
+          : reply.count === 0,
+        'forbidden',
+      )
+      return
+    }
     ensure(id.test(rule.canary))
     const result = await get(path(rule.partition, rule.fields, 'sys_id=' + rule.canary, 0, 1), signal, cap)
     ensure(
@@ -171,7 +194,12 @@ export function adapter(
           yield { partition: r.partition, fields: [], status: 'blocked' }
           continue
         }
-        yield { partition: r.partition, fields: r.fields, status: 'available' }
+        yield {
+          partition: r.partition,
+          fields: r.fields,
+          status: 'available',
+          ...(r.estimatedRows !== undefined ? { estimatedRows: r.estimatedRows } : {}),
+        }
       }
     },
     async begin(t, mode, from) {
@@ -195,14 +223,26 @@ export function adapter(
     async scan(t, s) {
       requireAccess()
       const schema = fieldsFor(i, t)
+      const plan =
+        t.filterVersion === 'itsm-core'
+          ? withIncludes(includes).find((p) => p.partition === t.partition)
+          : undefined
+      if (t.filterVersion === 'itsm-core') ensure(plan, 'scope_changed')
       const parts = [
-        ...(t.partition === 'sys_dictionary' ? ['elementISNOTEMPTY'] : []),
+        ...(plan ? [plan.query] : t.partition === 'sys_dictionary' ? ['elementISNOTEMPTY'] : []),
         ...(s.window.lower ? ['sys_updated_on>=' + timestamp(s.window.lower)] : []),
         'sys_updated_on<' + timestamp(s.window.upper),
         ...(verify ? [] : ['ORDERBYsys_updated_on']),
         'ORDERBYsys_id',
       ]
-      const reply = await get(path(t.partition, t.fields, parts.join('^'), offset), t.signal, t.maxBytes)
+      const reply =
+        grouped && plan && t.partition === 'sys_script_include'
+          ? await grouped.get(
+              path(t.partition, t.fields, parts.slice(1).join('^'), offset),
+              t.signal,
+              t.maxBytes,
+            )
+          : await get(path(t.partition, t.fields, parts.join('^'), offset), t.signal, t.maxBytes)
       const { result, count } = reply
       ensure(
         count !== undefined &&
@@ -216,6 +256,18 @@ export function adapter(
       ensure(total === count && count <= 50000, 'incomplete')
       const rows: Row[] = []
       for (const record of result) {
+        if (plan) {
+          ensure(plan.matches(record), 'scope_changed')
+          for (const field of t.fields)
+            if (codeField(field)) {
+              try {
+                ensure(Object.hasOwn(record, field))
+                clean(String(record[field]))
+              } catch {
+                record[field] = null
+              }
+            }
+        }
         const f = values(record, t.fields)
         const updated = f.sys_updated_on!,
           sys = f.sys_id!

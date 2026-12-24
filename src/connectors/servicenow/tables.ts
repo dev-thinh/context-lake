@@ -11,7 +11,7 @@ const definitions = [
     'sys_script',
     'business_rule',
     'name collection',
-    'when order action_insert action_update action_delete action_query active sys_scope filter_condition condition script',
+    'when order action_insert action_update action_delete action_query active sys_scope filter_condition condition script advanced template abort_action',
   ],
   ['sys_scope', 'scope', 'scope', 'name version short_description'],
   ['sys_choice', 'choice', 'name element value', 'label language sequence inactive dependent_value'],
@@ -51,7 +51,7 @@ export const tables = definitions.map(([partition, kind, required, optional], i)
     extended: i >= 3,
   }
 })
-export const codeField = (name: string) => /^(script(_true|_false)?|conditions?|filter_condition|advanced_condition|reset_condition|pause_condition|assignment_script|client_script_v2|calculation|reference_qual)$/.test(name)
+export const codeField = (name: string) => /^(script(_true|_false)?|conditions?|filter_condition|template|advanced_condition|reset_condition|pause_condition|assignment_script|client_script_v2|calculation|reference_qual)$/.test(name)
 export function table(name: string, fields: readonly string[], extended = false, code = false) {
   const t = tables.find((x) => x.partition === name)
   ensure(

@@ -6,7 +6,7 @@ import { audit } from '../telemetry/audit.ts'
 import { check } from '../connections/manage.ts'
 
 export const active = `s.connection_id=c.connection_id and s.tenant_id=c.tenant_id and s.config_version=c.config_version and s.probe_hash=c.probe_hash
- and c.verified_version=c.config_version and c.verified_until>clock_timestamp() and exists(select from lake.sources x where x.source_id=s.source_id and x.status='active')`
+ and not s.paused and c.verified_version=c.config_version and c.verified_until>clock_timestamp() and exists(select from lake.sources x where x.source_id=s.source_id and x.status='active')`
 async function signal(db: Sql, source: string, id: string | null, full: boolean) {
   const result = await db.query(
     `update lake.streams s set received=received+1,
@@ -73,9 +73,9 @@ export async function schedule(db: Sql, now: number) {
   return (
     await db.query(
       `update lake.streams s set received=received+1,requested_id=null,force_full=force_full or reconcile_at<=$1,
- next_due=$1+interval_ms::bigint,reconcile_at=case when reconcile_at<=$1 then $1+86400000::bigint else reconcile_at end,
+ next_due=$1+interval_ms::bigint,reconcile_at=case when reconcile_at<=$1 then $1+reconcile_seconds::bigint*1000 else reconcile_at end,
  stage=case when lease_until is null then 'queued' else stage end from lake.connections c
- where ${active} and least(next_due,reconcile_at)<=$1 and s.stage not in ('cancelled','failed') returning source_id`,
+ where ${active} and not s.paused and least(next_due,reconcile_at)<=$1 and s.stage not in ('cancelled','failed') returning source_id`,
       [now],
     )
   ).rows.length

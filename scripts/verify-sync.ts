@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { strict as assert } from 'node:assert'
+import { e5Ids } from '../src/chunking/tokenizer.ts'
 import { serve } from '../src/runtime/server.ts'
 import { simulation } from '../src/runtime/simulation.ts'
 
@@ -44,9 +45,10 @@ export async function verifySync(tenantId: string, actorId: string, token: strin
       }
       throw Error('operation_timeout')
     }
+    const passage='needle ' + ' '.repeat(262135)
     const upload = async (key: string) => {
       const body = new FormData()
-      body.set('file', new Blob([('needle ' + ' '.repeat(262135) + '\n\n').repeat(24)]), 'demo.txt')
+      body.set('file', new Blob([(passage + '\n\n').repeat(24)]), 'demo.txt')
       return fetch('http://127.0.0.1:' + address.port + '/v1/documents', {
         method: 'POST',
         headers: { authorization: 'Bearer ' + token, 'x-tenant-id': tenantId, 'idempotency-key': key },
@@ -58,7 +60,7 @@ export async function verifySync(tenantId: string, actorId: string, token: strin
     const { operation_id, document_id } = await replies.find((r) => r.ok)!.json()
     for (let j = 0; j < 80; j++) {
       const op = await request('/v1/operations/' + operation_id)
-      if (op.state === 'complete') break
+      if (op.state === 'succeeded') break
       assert.equal(op.state, 'queued')
       await new Promise((resolve) => setTimeout(resolve, 150))
     }
@@ -85,6 +87,18 @@ export async function verifySync(tenantId: string, actorId: string, token: strin
     assert.deepEqual(runGraph('snapshot', document_id, '--personal'), graph)
     assert.equal(runGraph('path', document_id, document_id, graph.edges[0].to, '--personal').status, 'found')
     console.log('PASS P4 private snapshot, graph rebuild and path')
+    assert.equal(runGraph('search', document_id, 'needle').items.length, 0)
+    const found = runGraph('search', document_id, 'needle', '--personal')
+    assert.equal(found.vector, 'disabled')
+    assert.equal(found.items.length, 3)
+    const opened = runGraph('inspect', document_id, found.items[0].id, '--personal')
+    assert.equal(opened.items[0].version, found.items[0].version)
+    assert.equal(opened.items[0].text.trim(), 'needle')
+    const enriched = runGraph('enrich', doc.source, doc.epoch, 'e5-small-int8-v1', 'body', '24')
+    assert.deepEqual(enriched.usage, { calls: 1, tokens: e5Ids(passage,'passage').length, attached: 1 })
+    assert.equal(runGraph('enrich', doc.source, doc.epoch).usage.calls, 0)
+    assert.equal(runGraph('enrich', doc.source, doc.epoch, 'off').planned.jobs, 0)
+    console.log('PASS P5 scoped FTS, document cap and citation')
     const { workspace_id } = await request('/workspaces', { name: 'Fixture' })
     const { connection_id } = await request('/connections', {
       provider: 'servicenow',

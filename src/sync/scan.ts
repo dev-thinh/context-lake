@@ -20,7 +20,13 @@ export type Worker = Environment & {
   commit?(db: Sql, l: Lease, t: Target, base: string, changes: Change[], scan: Scan): Promise<string[]>
 }
 type PartState = { checkpoint: Checkpoint | null; manifest: Record<string, string> }
-async function partition(tx: Transaction, env: Worker, l: Lease, part: Lease['selection'][number]) {
+async function partition(
+  tx: Transaction,
+  env: Worker,
+  l: Lease,
+  part: Lease['selection'][number],
+  last: boolean,
+) {
   const now = () => env.clock.now()
   const args = [l.source_id, l.epoch, part.partition]
   let base = '0'
@@ -48,7 +54,23 @@ async function partition(tx: Transaction, env: Worker, l: Lease, part: Lease['se
     }
     l.used.bytes += bytes
   }
-  const entry = await open(l, env, { before, charge })
+  const includes =
+    part.partition === 'sys_script_include' && part.filterId === 'itsm-core'
+      ? await tx(async (db) =>
+          (
+            await db.query<{ name: string }>(
+              `select distinct substr(g.term,9) as name from lake.graph_refs g
+      join lake.graph_versions v using(tenant_id,source_id,epoch,resource_id,version_id)
+      join lake.resources r using(tenant_id,source_id,epoch,resource_id)
+      where g.source_id=$1 and g.epoch=$2 and v.active and g.relation='calls'
+      and g.namespace='local' and g.method='ast' and r.kind<>'script_include' and g.term like 'include/%'
+      order by name`,
+              [l.source_id, l.epoch],
+            )
+          ).rows.map((r) => r.name),
+        )
+      : undefined
+  const entry = await open(l, env, { before, charge, includes })
   const t: Target = {
     tenantId: l.tenant_id,
     sourceId: l.source_id,
@@ -187,7 +209,7 @@ async function partition(tx: Transaction, env: Worker, l: Lease, part: Lease['se
     )
     ensure(saved.rows.length, 'scope_changed')
     await fence(db, l, now())
-    if (part === l.selection.at(-1)) await finish(db, l, now())
+    if (last) await finish(db, l, now())
   })
 }
 
@@ -200,9 +222,17 @@ export async function runNext(tx: Transaction, env: Worker, limits?: Limits) {
   if (!l) return
   let part = ''
   try {
-    for (const p of l.selection) {
+    // Direct script dependencies must be collected after the rules that declare calls.
+    const ordered = l.selection.filter((p) => !l.completed?.includes(p.partition))
+    if (!ordered.length) ordered.push(l.selection.at(-1)!)
+    if (l.selection.every((p) => p.filterId === 'itsm-core')) {
+      const order = ['sys_db_object', 'sys_dictionary', 'sys_script']
+      const rank = (p: string) => (p === 'sys_script_include' ? 10 : order.includes(p) ? order.indexOf(p) : 5)
+      ordered.sort((a, b) => rank(a.partition) - rank(b.partition))
+    }
+    for (const p of ordered) {
       part = p.partition
-      await partition(tx, env, l, p)
+      await partition(tx, env, l, p, p === ordered.at(-1))
     }
     return 'complete'
   } catch (e) {

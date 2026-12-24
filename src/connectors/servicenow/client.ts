@@ -32,6 +32,13 @@ export function publicAddress(ip: string) {
     !(a === 203 && b === 0 && c === 113)
   )
 }
+// The personal verifier can only ask for the current authenticated user's identity.
+export const selfPath = '/api/now/table/sys_user?' + new URLSearchParams({
+  sysparm_query: 'sys_id=javascript:gs.getUserID()',
+  sysparm_fields: 'sys_id,user_name',
+  sysparm_limit: '2',
+  sysparm_display_value: 'false',
+})
 // Resolve on every connection, then connect to the checked address with the original TLS name.
 export function httpsWire(origin: string, pins: readonly string[]): Wire {
   const url = new URL(origin)
@@ -45,7 +52,7 @@ export function httpsWire(origin: string, pins: readonly string[]): Wire {
     ensure(
       body !== undefined
         ? path === '/oauth_token.do'
-        : tables.some((t) => path.startsWith('/api/now/table/' + t.partition + '?')),
+        : path === selfPath || tables.some((t) => path.startsWith('/api/now/table/' + t.partition + '?')),
     )
     const addresses = await resolve4(url.hostname)
     ensure(addresses.length && addresses.every((a) => publicAddress(a) && pins.includes(a)), 'forbidden')
