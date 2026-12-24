@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import pg from 'pg'
 import { serve } from '../src/runtime/server.ts'
 import { bootstrap } from '../src/admin/bootstrap.ts'
+import { setPrincipal } from '../src/db/transaction.ts'
 
 const url = process.env.TEST_DATABASE_URL
 if (!url || new URL(url).pathname !== '/lake_test') throw Error('test_database_required')
@@ -101,7 +102,21 @@ try {
     ),
   )
 } finally {
+  // Maintenance triggers run as the RLS-bound reader even for this disposable owner.
+  await db.query('begin')
+  await setPrincipal(db, { tenantId, actorId: randomUUID() })
   for (const table of [
+    'postings',
+    'usage_outbox',
+    'usage_holds',
+    'quotas',
+    'session_files',
+    'submissions',
+    'developer_access',
+    'snapshots',
+    'personal',
+    'receipts',
+    'run_history',
     'uploads',
     'documents',
     'source_grants',
@@ -109,6 +124,10 @@ try {
     'outbox',
     'heads',
     'graph_mappings',
+    'vector_bindings',
+    'embedding_jobs',
+    'enrichment',
+    'chunks',
     'graph_versions',
     'declarations',
     'lexemes',
@@ -129,6 +148,7 @@ try {
     'source_connections',
     'source_epochs',
     'sources',
+    'projection_changes',
     'probes',
     'discovery',
     'connections',
@@ -138,6 +158,7 @@ try {
     'tenants',
   ])
     await db.query('delete from lake.' + table + ' where tenant_id=$1', [tenantId])
+  await db.query('commit')
   for (const user of logins) await db.query('drop role ' + user)
   await db.end()
   await rm(root, { recursive: true, force: true })

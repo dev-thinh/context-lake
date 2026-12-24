@@ -11,6 +11,7 @@ export function workerTransaction(pool: pg.Pool, actor: Principal) {
     try {
       return await inTransaction(client, actor, async (db) => {
         await db.query('set local role lake_worker')
+        if(process.env.PGDATABASE!=='lake_test') await db.query("set local lake.developer='strict'")
         return fn(db)
       })
     } finally {

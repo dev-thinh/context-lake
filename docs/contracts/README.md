@@ -6,17 +6,17 @@
 
 | Tệp | Bên tạo và bên nhận | Cách kiểm chứng |
 |---|---|---|
-| [openapi.json](openapi.json) | HTTP server và client web | OpenAPI 3.1.1, 56 đường dẫn tương đối dưới /v1, 81 thao tác. DTO được tham chiếu bằng tên schema |
-| [mcp-tools.json](mcp-tools.json) | MCP server và agent chỉ đọc | Danh mục bốn tool, inputSchema và outputSchema độc lập, endpoint /mcp |
+| [openapi.json](openapi.json) | HTTP server và client web | OpenAPI 3.1.1, 67 đường dẫn tương đối dưới /v1, 95 thao tác. DTO được tham chiếu bằng tên schema |
+| [mcp-tools.json](mcp-tools.json) | MCP server và agent chỉ đọc | Danh mục năm tool, inputSchema và outputSchema độc lập, endpoint /mcp |
 | [jobs.schema.json](jobs.schema.json) | Producer outbox và worker | Draft 2020-12, schema_version dạng chuỗi. Năm biến thể có phân biệt kiểu. Không chuyển credential qua payload |
 | [schema.sql](schema.sql) | Người thiết kế DB và tác giả migration | DDL tham chiếu trên DB trống với pgvector và btree_gist. Xem phạm vi còn lại ở [data model](../data-model.md) |
 
-Tất cả là contract mục tiêu. Ví dụ ID rút gọn chỉ minh họa wire format. Dữ liệu đầu vào sau parse cần kiểm tra nghiệp vụ và quyền phía server. OpenAPI không mô tả hết tính hợp lệ của token, quan hệ chéo trường, xác minh nội dung tệp, quota, SSRF hay khả năng thực tế của từng connector.
+Xem [thay đổi về bằng chứng và ticket](../api.md) khi nâng cấp client hỏi đáp. Ví dụ ID rút gọn chỉ minh họa wire format. Dữ liệu đầu vào sau parse cần kiểm tra nghiệp vụ và quyền phía server. OpenAPI không mô tả hết tính hợp lệ của token, quan hệ chéo trường, xác minh nội dung tệp, quota, SSRF hay khả năng thực tế của từng connector.
 
 ## 1. Tương thích giữa các lớp
 
 - API prefix /v1 được khai báo một lần ở servers. GET danh sách theo quyền. Tham số path và body cùng mô tả một workspace phải khớp. Mọi ID phải được resolve trong tenant hiện tại. Không nhận bất kỳ giá trị actor hoặc tenant do body yêu cầu.
-- Cùng người dùng, snapshot, tham số, policy và ngân sách phải cho cùng tập bằng chứng qua REST và MCP. lake_overview nhận đúng một trong hai trường snapshot_id hoặc context theo schema Resolve. Với context, server resolve trước khi gọi overview. Ba công cụ còn lại cần snapshot_id. Công cụ khai báo chỉ đọc không cho phép enqueue thao tác viết thay người dùng. Khi kiểm chứng cần refresh tốn phí hoặc cần xác thực bổ sung, trả trạng thái yêu cầu xử lý qua đường được cấp quyền.
+- Cùng người dùng, snapshot, tham số, policy và ngân sách phải cho cùng tập bằng chứng qua REST và MCP. lake_overview nhận đúng một trong hai trường snapshot_id hoặc context theo schema Resolve. Với context, server resolve trước khi gọi overview. Bốn công cụ còn lại cần snapshot_id. Công cụ khai báo chỉ đọc không cho phép enqueue thao tác viết thay người dùng. Khi kiểm chứng cần refresh tốn phí hoặc cần xác thực bổ sung, trả trạng thái yêu cầu xử lý qua đường được cấp quyền.
 - Manifest MCP mô tả danh mục tool, không phải toàn bộ giao thức bắt tay. Khi tích hợp, thương lượng phiên bản theo client đã kiểm thử, xác thực riêng cho mỗi request, cô lập session theo actor, xác minh origin, kiểm tra cả structuredContent trả về, không cho text trích dẫn phát lệnh. Xem [đặc tả tools của MCP](https://modelcontextprotocol.io/specification/2025-11-25/server/tools).
 - Đối với mutation có cookie, header CSRF là bắt buộc khi dùng cơ chế xác thực cookie. Bearer và event signature có cơ chế khác. Webhook bắt buộc chữ ký trên byte gốc theo [ingestion](../ingestion.md), không chấp nhận bearer thay chữ ký. Không dùng mã thao tác người dùng để định danh event.
 - POST /sources chỉ cho provider ngoài đã qua discovery. Với File, tạo thư viện cá nhân khi nhận lần upload đầu tiên. Không yêu cầu người dùng tạo connection cho tệp. Một source đang dựng baseline chưa có publication được phân biệt với source rỗng đã quét đủ.

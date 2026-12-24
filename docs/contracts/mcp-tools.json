@@ -4,6 +4,249 @@
   "endpoint": "/mcp",
   "tools": [
     {
+      "name": "lake_evidence",
+      "description": "Chọn bằng chứng theo câu hỏi, đối tượng và quan hệ, hoặc đếm đối tượng được phép đọc.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800
+          },
+          "resource_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true
+          },
+          "relations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "uniqueItems": true
+          },
+          "max_tokens": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8000
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "question"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "source_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "code"
+              ]
+            }
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "source_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "version": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "excerpt": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "locator": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "match": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "observed_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "resource_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "locator": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "version": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "excerpt": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "observed_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "source_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      }
+                    },
+                    "required": [
+                      "resource_id",
+                      "locator",
+                      "version"
+                    ]
+                  },
+                  "minItems": 0,
+                  "maxItems": 100
+                }
+              },
+              "required": [
+                "id",
+                "source_id",
+                "kind",
+                "name",
+                "version"
+              ]
+            }
+          },
+          "stop_reason": {
+            "enum": [
+              "complete",
+              "token_limit",
+              "partial_coverage",
+              "visit_limit"
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "ticket": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "aggregate": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknown": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "kind",
+              "active",
+              "count",
+              "unknown"
+            ]
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "warnings",
+          "items",
+          "stop_reason",
+          "truncated"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
       "name": "lake_overview",
       "description": "Tổng quan phạm vi được phép.",
       "inputSchema": {
@@ -106,6 +349,11 @@
               "properties": {
                 "source_id": {"type":"string","minLength":1,"maxLength":160},
                 "coverage": {"type":"string","enum":["complete","partial","unknown"]},
+                "totals": {"type":"array","items":{"type":"integer","minimum":0},"maxItems":100},
+                "links": {"type":"array","maxItems":12,"items":{
+                  "type":"object","additionalProperties":false,"required":["origin","destination","relation","count"],
+                  "properties":{"origin":{"type":"string"},"destination":{"type":"string"},"relation":{"type":"string"},"count":{"type":"integer","minimum":1}}
+                }},
                 "kinds": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":100},
                 "count": {"type":"integer","minimum":0,"maximum":2147483647}
               },
@@ -129,6 +377,7 @@
           "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
           "max_tokens": {"type":"integer","minimum":1,"maximum":8000},
           "mode": {"type":"string","enum":["ranked","list"]},
+          "metadata_only": {"type":"boolean"},
           "query": {"type":"string","minLength":1},
           "filters": {
             "type": "object",
@@ -223,6 +472,7 @@
           "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
           "max_tokens": {"type":"integer","minimum":1,"maximum":8000},
           "resource_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":20},
+          "endpoints": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":2,"maxItems":2},
           "edge_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":20}
         },
         "required": ["snapshot_id"],
@@ -326,6 +576,7 @@
             "minItems": 0,
             "maxItems": 200
           },
+          "assessment": {"type":"object","additionalProperties":false,"properties":{"scope":{"const":"visible"},"risk":{"const":"unknown"},"confidence":{"const":"unknown"},"conclusion":{"enum":["VISIBLE_ONLY","REVIEW_REQUIRED","CHECK_WRITE"]},"message":{"type":"string","minLength":1}},"required":["scope","risk","confidence","conclusion","message"]},
           "path": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":7}
         },
         "required": ["snapshot_id","warnings","truncated","stop_reason","next_cursor","nodes","edges"]
@@ -450,6 +701,7 @@
             "minItems": 0,
             "maxItems": 200
           },
+          "assessment": {"type":"object","additionalProperties":false,"properties":{"scope":{"const":"visible"},"risk":{"const":"unknown"},"confidence":{"const":"unknown"},"conclusion":{"enum":["VISIBLE_ONLY","REVIEW_REQUIRED","CHECK_WRITE"]},"message":{"type":"string","minLength":1}},"required":["scope","risk","confidence","conclusion","message"]},
           "path": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":7}
         },
         "required": ["snapshot_id","warnings","truncated","stop_reason","next_cursor","nodes","edges"]

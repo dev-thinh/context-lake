@@ -57,8 +57,11 @@ for path, methods in api["paths"].items():
         for response in operation["responses"].values():
             for media in deref(response).get("content",{}).values():
                 Validator.check_schema(media["schema"])
-assert len(ids)==81
+assert len(ids)==96 and {"answerLocal","personalPdiOrigin","verifyPersonalPdi","tableRules","buildEvidence","analyzeGraph"} <= ids
 tools = {t["name"]:t for t in mcp["tools"]}
+endpoint = api["paths"]["/evidence"]["post"]
+assert tools["lake_evidence"]["inputSchema"] == deref(endpoint["requestBody"]["content"]["application/json"]["schema"])
+assert tools["lake_evidence"]["outputSchema"] == deref(endpoint["responses"]["200"]["content"]["application/json"]["schema"])
 for name, req, res in [("lake_overview","Overview","OverviewResult"),("lake_search","Search","Results"),("lake_inspect","Inspect","GraphResult"),("lake_impact","Impact","GraphResult")]:
     t=tools[name]
     assert t["annotations"]["readOnlyHint"] and not t["annotations"]["destructiveHint"]
