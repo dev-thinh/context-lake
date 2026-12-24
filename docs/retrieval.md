@@ -4,6 +4,12 @@
 
 Một request cần trả lời được ba câu hỏi. Người đọc được dùng những bằng chứng nào? Mỗi bằng chứng thuộc phiên bản nào? Phạm vi đã kiểm tra có đủ để kết luận hay chưa? REST, MCP và Graph Explorer dùng chung dịch vụ đọc trong ứng dụng TypeScript.
 
+## Cách ứng dụng hiện tại truy xuất
+
+Ưu tiên ID và bí danh khi có thể trả lời chính xác mà không gọi E5. Với nhánh tìm kiếm vector E5, SQL có thể xét tối đa 100 ứng viên gần nhất khi có ít nhất 1.000 mục đủ quyền. Khi thiếu ứng viên, dùng nhánh tính chính xác. Việc có chỉ mục HNSW chưa chứng minh PostgreSQL luôn chọn chỉ mục đó. Khi thứ hạng hoặc tập kết quả thay đổi, bắt đầu lại từ trang đầu.
+
+Xem [giới hạn duyệt và chọn trích đoạn](phases/P8-P17-run.md), [hợp đồng bằng chứng](api.md) và [số đo thực nghiệm](benchmark.md).
+
 ## 1. Chọn mục tiêu và chốt phiên bản
 
 1. Xác thực actor và quyền ủy nhiệm. Xác định tenant ở server. Phân giải workspace, collection, nguồn được yêu cầu, lớp cá nhân và phiên tạm. Bộ sưu tập chỉ mở rộng danh sách mục tiêu đề nghị. Nếu yêu cầu đích cụ thể bị từ chối, dừng theo hợp đồng lỗi. Không thay bằng nguồn có tên tương tự.

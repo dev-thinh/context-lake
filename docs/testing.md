@@ -1,5 +1,7 @@
 # Ma trận nghiệm thu và đánh giá chất lượng
 
+Xem [kết quả kiểm thử P8–P17](phases/P8-P17-run.md) và [benchmark PostgreSQL](benchmark.md). Các kết quả này chỉ áp dụng cho môi trường thử nghiệm được mô tả.
+
 [Bộ tài liệu](README.md) · [Đặc tả FR01–FR18](specification.md) · [Hợp đồng API](api.md) · [Cổng nghiệm thu](phases/README.md)
 
 Đây là các ca thử cần xây và chạy. **Chưa có ca nào được xác nhận đạt qua tài liệu này.** Mỗi cổng yêu cầu chạy lại các ca trước đó có thể bị ảnh hưởng. Ca bị bỏ qua, thiếu môi trường hoặc chỉ chạy trên dữ liệu giao diện giả vẫn chưa có bằng chứng nghiệm thu.
@@ -54,7 +56,7 @@ Dùng kiểm thử đơn vị cho hàm chuẩn hóa, so phiên bản, chia đo�
 | G6.6 | FR18, S5 | Từ tenant trống tạo workspace, mời thành viên, thêm ServiceNow trong Data Sources, test, discovery, duyệt và chạy baseline. Một bảng trả 403 | Trước publish không có graph. Sau sync hiển thị coverage thiếu ở đúng phân đoạn được phép. Phân biệt nguồn rỗng với lỗi quyền và bộ lọc rỗng. Mọi hành động quản trị được kiểm tra lại ở server |
 | G6.7 | FR18, S6 | Vào Jobs, xoay credential, thử lại job cũ, tạm dừng lịch và ngắt kết nối duy nhất. Thử xóa nguồn đang được dùng chung với If-Match cũ | Job cũ không ghi, log không lộ secret. Tạm dừng không tự rút quyền. ACL chưa xác minh thì ngừng phục vụ cả dẫn xuất. Xóa cần xem trước ảnh hưởng, đúng quyền và đúng phiên bản |
 | G6.8 | FR18, S1 | Trên UI nhập, thay và xóa từng định dạng file. Đóng tab khi đang xử lý, mở lại, làm lỗi parser rồi làm lỗi model | Operation giữ tiến độ. Tách trạng thái đã nhận, đã publish và làm giàu. Lỗi parse giữ bản tốt. Lỗi model không làm mất FTS. B không thấy file hoặc job riêng của A. DG5 đạt |
-| G7.1 | FR11, S1 | Tắt lớp cá nhân, hết hạn file phiên, tạo bookmark, duyệt bản nhóm từ nội dung A chọn rồi sửa và xóa bản riêng | B chỉ thấy bản duyệt. Bản nhóm và nguồn gốc hợp lệ không đổi theo ghi chú riêng. Thông báo chính xác bản nào còn được giữ |
+| G7.1 | FR11, S1 | Tắt lớp cá nhân, hết hạn file phiên, tạo bookmark, duyệt bản nhóm từ nội dung A chọn rồi sửa và xóa bản riêng. Chạy [các ca bổ sung về hai developer và ACL ẩn](phases/P7-context.md) | B chỉ thấy bản duyệt. Bản nhóm và nguồn gốc hợp lệ không đổi theo ghi chú riêng. Thông báo chính xác bản nào còn được giữ. Kết luận tác động đúng mức công bố, thu hồi có hiệu lực cả với memory |
 | G7.2 | FR12 | 50 upload cạnh tranh cùng hạn mức. Sửa 3 trong 100 đầu vào. Đổi model, hủy, thử lại và mô phỏng nhà cung cấp mất phản hồi sau khi nhận việc | Không vượt trần, ghi nợ logic tối đa một lần, khớp [ví dụ sổ phí](cost.md). Chỉ 3 đầu vào đổi cần tính lại với model cũ. Đổi model dùng ngân sách riêng. Cạn quota vector vẫn đọc được FTS |
 | G8.1 | FR13 | Phát hành thử, làm lỗi worker, quay lui, khôi phục mốc trước một lần xóa và thu hồi. Chạy lại các trường hợp trên | Không mở đọc trước khi đối soát. Không hồi sinh dữ liệu, mất quyền thu hồi, nhân đôi phí hoặc giảm mốc đã xác nhận. Báo cáo RPO/RTO thực và sai lệch theo [quy trình](operations.md) |
 | G8.2 | FR13 | Chạy tải, đánh giá chất lượng, đối soát phí rồi chạy S1–S6 trong pilot được duyệt. Thử hồ sơ thiếu kết quả hoặc thiếu người ký | Đủ số đo, phạm vi, người trực, ngưỡng dừng và quyết định phát hành có căn cứ. Thiếu bất kỳ bằng chứng bắt buộc nào thì hoãn mở rộng |

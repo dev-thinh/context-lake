@@ -6,6 +6,14 @@ Bản thiết kế để triển khai và viết contract test. UI ngoại tuy�
 
 **Hợp đồng đi kèm** — [OpenAPI](contracts/openapi.json), [MCP tools](contracts/mcp-tools.json), [schema job](contracts/jobs.schema.json) và [quy tắc kiểm thử](contracts/README.md). Dùng các file máy đọc được để sinh DTO. Chương này giải thích ngữ nghĩa, quyền và trường hợp lỗi.
 
+## Lấy bằng chứng và hỏi AI cục bộ
+
+Đối với câu hỏi tác động có tên bảng và trường được nhận diện, khi không truyền `resource_ids`, máy chủ giới hạn trích đoạn theo Business Rule đang bật có liên kết đọc hoặc ghi trường đó và gắn vào bảng hoặc bảng cha trực tiếp. Các mục có `match` là `field_direct` hoặc `field_parent`. Khi bảng trùng tên giữa nhiều nguồn, hãy tạo snapshot giới hạn một nguồn. Nếu thiếu định nghĩa hoặc quan hệ xác minh được, kết quả có thể rỗng. Giao diện còn dùng các API Graph để phân tích và hiển thị bằng chứng từng rule.
+
+Gọi `POST /v1/evidence` hoặc MCP `lake_evidence` với `snapshot_id` và `question`. Có thể giới hạn bằng `resource_ids` và thêm một bước qua các `relations` chỉ định. Kiểm tra `warnings`, `truncated` và `stop_reason` trước khi diễn giải. Nếu có `aggregate`, hiển thị kết quả trực tiếp. Với bộ lọc trạng thái, `unknown` là số mục thiếu thông tin trạng thái.
+
+Khi có trích đoạn, chuyển nguyên `ticket`, `snapshot_id`, `question` và mảng `passages` lấy từ `items[].excerpt` đúng thứ tự sang `POST /v1/local/answer`. Các client cũ tự tạo trích đoạn phải chuyển sang quy trình này. Việc sửa, bỏ hoặc đổi thứ tự đoạn làm chữ ký mất hiệu lực. Khi snapshot hết hạn hoặc bị thu hồi, phân giải lại ngữ cảnh và lấy lại bằng chứng. Giữ thông tin nguồn, phiên bản và vị trí của từng mục để mở trích dẫn.
+
 ## 1. Quy ước
 
 - HTTPS, JSON UTF-8, thuộc tính snake_case. Thời điểm UTC ISO 8601. ID opaque, không dùng tên hiển thị làm khóa. Epoch và revision là số nguyên không âm truyền dưới dạng chuỗi thập phân để tránh mất độ chính xác. Phiên bản gốc có thể là commit hoặc ID provider.
@@ -50,6 +58,7 @@ Trạng thái operation chuẩn là queued → running → published hoặc succ
 - PATCH /connections/{id} nhận secret_ref thay thế, kiểm tra trước khi chốt phiên bản. DELETE thu hồi binding. Muốn đổi instance tạo connection mới. GET /sources/{id}/deletion-preview cho xem ảnh hưởng được phép, DELETE yêu cầu lại quyền và ETag hiện hành. Hệ thống từ chối xóa khi cần người duyệt khác.
 - /operations/{id}/retry và /operations/{id}/cancel không áp dụng cho publication đã hoàn tất. Không xử lý lại yêu cầu có phí chưa đối soát. /audit chỉ chứa thông tin đã lọc. GET /documents/{id}/versions trả lịch sử được phép. Xem trước nội dung duyệt tại /submissions/{id}/preview. Từ chối approve nếu chưa đủ preview hoặc nội dung đã thay đổi.
 - /collections chỉ lưu tham chiếu. /preferences giới hạn theo owner, workspace và trường được phép. /quotas và /usage tách cấu hình khỏi số đo. Luôn khởi tạo mặc định an toàn, bao gồm khi chưa có preference hoặc quota riêng.
+- [Bản chạy thử P7](phases/P7-run.md) có thêm /session-files, /contexts/compose, /developer-context và /documents/{id}/sections. Chọn section_ids cụ thể trước khi gửi duyệt. Dùng ETag khi xem trước để gửi quyết định. Phạm vi kết luận tác động là trường assessment, độc lập với stop_reason của phép duyệt.
 
 Xem [ví dụ request và response kết nối](connectors/management.md) và [cách xác thực event](ingestion.md). Khi lệnh chỉ thay đổi dữ liệu điều khiển, không tăng revision nội dung.
 
@@ -87,6 +96,8 @@ Mọi request sau resolve bắt buộc snapshot_id. Các ID trả về phải ph
 | POST | Input ngoài snapshot_id | Kết quả |
 |---|---|---|
 | /v1/overview | source_ids tùy chọn | Loại dữ liệu, tình trạng nguồn và số đếm được phép. Trạng thái trống là thành công |
+| /v1/evidence | question, tùy chọn resource_ids, relations và max_tokens | Trả số đếm hoặc các đoạn kèm ticket, thông tin nguồn và giới hạn |
+| /v1/local/answer | question, passages, ticket và previous tùy chọn | Hỏi mô hình cục bộ với các đoạn đã ký. Cần bật dịch vụ chat |
 | /v1/search | mode ranked hoặc list, query, filters, limit, cursor, max_tokens | Ranked yêu cầu query. List không xếp theo vector. Trả ID, snippet, ref, version và kiểu match |
 | /v1/inspect | resource_ids hoặc edge_ids, tối đa 20 ID, max_tokens | Đoạn được phép, locator, version, thời điểm quan sát, bằng chứng cạnh. Kiểm tra lại từng ID |
 | /v1/graph/expand | root_ids, direction in/out/both, relations, depth, limit_nodes, limit_edges, cursor | Mặc định 1 bước. Tối đa 3 bước, 100 node, 200 cạnh. Chỉ trả cạnh có cả hai đầu hiển thị và đủ bằng chứng được phép |
@@ -123,7 +134,9 @@ Ví dụ mở rộng từ một field được nhập. Cạnh thứ hai nối m�
 
 ## 5. MCP và lỗi
 
-MCP là adapter trên cùng dịch vụ truy vấn. Công cụ lake_overview có thể resolve mặc định trong phạm vi được chọn và trả snapshot_id. lake_search, lake_inspect và lake_impact yêu cầu snapshot_id. Áp dụng cùng quota, lọc quyền, coverage, token budget và provenance như REST. Mặc định 2.000 token cho kết quả agent, tối đa đề xuất 8.000, giảm tiếp theo giới hạn client. Công cụ trả structured content, không coi văn bản trong tài liệu là chỉ dẫn công cụ.
+[GitHub Copilot trên máy cá nhân](copilot-graph.md) dùng 11 công cụ qua stdio, gồm `lake_analyze_impact` cho nhiều trường. Endpoint HTTP `/mcp` bên dưới giữ nguyên 5 công cụ.
+
+MCP là adapter trên cùng dịch vụ truy vấn. Công cụ lake_overview có thể resolve mặc định trong phạm vi được chọn và trả snapshot_id. lake_search, lake_inspect, lake_impact và lake_evidence yêu cầu snapshot_id. Áp dụng cùng quota, lọc quyền, coverage, token budget và provenance như REST. Mặc định 2.000 token cho kết quả agent, tối đa đề xuất 8.000, giảm tiếp theo giới hạn client. Công cụ trả structured content, không coi văn bản trong tài liệu là chỉ dẫn công cụ.
 
 | HTTP | Code | Xử lý phía client |
 |---|---|---|
@@ -141,3 +154,7 @@ MCP là adapter trên cùng dịch vụ truy vấn. Công cụ lake_overview có
 ```
 
 Kiểm tra schema máy đọc được ngay từ P0 và thử tương thích REST/MCP với backend thật ở P6. Thêm trường tùy chọn có thể dùng cùng major. Đổi ngữ nghĩa quyền, đổi kiểu dữ liệu hoặc loại trường bắt buộc cần version mới.
+
+## Phân tích tác động theo bảng
+
+`POST /v1/graph/analyze` nhận `snapshot_id`, `table` và `source_id` khi có nhiều nguồn. Có thể truyền `fields` (tối đa 16), `operation`, `direction`, `depth` (1–8), `scenarios` (tối đa 12), `detail`, `offset`, `max_tokens` và `compare_snapshot_id`. Tham khảo [cách đọc kết quả](copilot-graph.md). Mỗi trang kiểm tra lại quyền trên snapshot. Chỉ so sánh trong cùng workspace, nguồn và epoch.

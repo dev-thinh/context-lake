@@ -33,7 +33,7 @@ Mã FR là yêu cầu có thể kiểm thử. G là cổng nghiệm thu đầu t
 | FR08 | Graph và impact | Hướng cạnh, kiểu bằng chứng, giới hạn hop, phân trang, đường đi và nguyên nhân thiếu kết quả đều rõ | G6 |
 | FR09 | Agent | Công cụ MCP đọc dùng cùng policy và snapshot với REST. Nội dung nguồn là dữ liệu không tin cậy | G6 |
 | FR10 | UI đồ thị | Chọn, lọc, mở rộng, xem bằng chứng, thao tác bằng bàn phím, lưu view và chú thích riêng an toàn | G6 |
-| FR11 | Cá nhân hóa | Phân biệt tùy chọn, ghi chú, bookmark, file tạm và tài liệu chia sẻ. Tắt lớp riêng không làm mất bản chung | G7 |
+| FR11 | Cá nhân hóa | Phân biệt tùy chọn, ghi chú, bookmark, file tạm và tài liệu chia sẻ. Tắt lớp riêng không làm mất bản chung. [Ngữ cảnh developer](phases/P7-context.md) gắn với danh tính và Update Set. Memory không cấp quyền. Kết luận tác động tuân thủ chính sách công bố | G7 |
 | FR12 | Kiểm soát tài nguyên | Dự toán, giữ trước, đối soát, hủy việc lỗi thời. Khi hết quota vector, vẫn đọc được chỉ mục văn bản đã có | G7 |
 | FR13 | Phát hành | Đối soát quyền, đo độ mới, chi phí, chất lượng truy vấn, diễn tập khôi phục và rollback | G8 |
 | FR14 | Resource và SDK | Connector mới phải qua bộ thử hợp đồng, nguồn nội bộ hoạt động khi không có connection. ID và quyền gắn đúng nguồn | G1 |

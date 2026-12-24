@@ -1,5 +1,7 @@
 # Đồ thị nội dung và Graph Explorer
 
+Nếu đang dùng ứng dụng Docker, xem [thao tác chọn nhiều nút, phím tắt, lưu góc nhìn và hỏi AI](phases/P8-P17-run.md). Bản HTML ngoại tuyến chỉ xử lý tệp trong tab.
+
 [Chỉ mục](README.md) · [Mở giao diện cục bộ](../explorer/index.html) · [Đặc tả truy vấn](retrieval.md) · [P4 · Dựng graph](phases/P4.md) · [P6 · UI](phases/P6.md)
 
 ## 1. Hệ thống mới bắt đầu từ đâu?

@@ -4,7 +4,7 @@
 
 ## 1. Điểm bắt đầu và thẩm quyền quyết định
 
-Dự án xây từ đầu. Ngoài đặc tả, hợp đồng và trình duyệt đồ thị ngoại tuyến, repo đã có [mã và kiểm thử P1](phases/P1-run.md) cùng phần nền DB cần thiết. P0 còn các đầu việc chưa triển khai. Không giả định hiện có API, DB, tài khoản quản trị, credential hay dữ liệu. Chỉ nạp fixture trong DB thử nghiệm biệt lập.
+Xem [cách chạy ứng dụng](phases/P6-run.md) và [bảng đối chiếu mã, migration và kiểm thử P8–P17](phases/P8-P17-run.md). Kiểm tra môi trường đang dùng trước khi chạy lệnh. Chỉ nạp fixture trong DB thử nghiệm biệt lập.
 
 Thứ tự giải quyết mâu thuẫn khi triển khai:
 

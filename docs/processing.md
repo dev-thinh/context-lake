@@ -1,5 +1,7 @@
 # Xử lý nội dung, chia đoạn và embedding
 
+Trong [bản triển khai P15](phases/P8-P17-run.md), bước xuất bản chia nhóm tối đa 128 mục. Các mục đủ điều kiện đi qua đường xử lý theo lô. E5 nhận tối đa 8 đầu vào mỗi lô trong cùng phạm vi tái sử dụng. Worker tiếp tục tìm việc hợp lệ khi trang đầu chứa toàn tác vụ đã mất quyền.
+
 [Chỉ mục](README.md) · [Nhập dữ liệu](ingestion.md) · [Đồ thị](graph.md) · [Mô hình lưu](data-model.md) · [Truy vấn](retrieval.md)
 
 P3 nhận file Markdown, TXT, JSON và metadata ServiceNow chỉ đọc. P4 tạo thực thể, quan hệ và locator. P5 chia đoạn, FTS, vector tùy chọn và truy vấn. Sau khi tích hợp, một lần publish phải làm cho phiên bản, alias, cạnh xác định và FTS cùng đọc được. Vector có thể đến sau. Các thông số dưới đây là cấu hình khởi điểm cần đo, không phải kết quả benchmark.

@@ -1,5 +1,7 @@
 # Mô hình dữ liệu và tính nhất quán
 
+Xem [migration 078–084](phases/P8-P17-run.md) cho cấu trúc đang triển khai. `projection_changes` ghi nhận thay đổi theo nguồn. `local_edges` lưu cặp ứng viên theo phiên bản. `label_index` lưu dữ liệu nhãn để thu hẹp ứng viên. Khi trả kết quả vẫn phải kiểm tra trường được đọc.
+
 [Chỉ mục](README.md) · [DDL tham chiếu](contracts/schema.sql) · [Đồ thị](graph.md) · [Xử lý](processing.md) · [Tiếp nhận](ingestion.md) · [Truy vấn](retrieval.md)
 
 PostgreSQL giữ danh tính, quyền, lịch sử, FTS, vector, hàng đợi và con trỏ xuất bản. Kho đối tượng riêng giữ tệp theo chính sách lưu trữ. Một lần đọc có thể dùng nhiều nguồn. Mỗi nguồn có lịch đồng bộ và thứ tự xuất bản riêng.

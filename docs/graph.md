@@ -1,5 +1,23 @@
 # Dựng đồ thị nội dung và phân giải thực thể
 
+[Đọc Graph đã xuất bản trong GitHub Copilot](copilot-graph.md)
+
+### Phân tích bảng với structure-v5
+
+Trong Graph, chọn bảng theo tên kỹ thuật rồi mở Theo trường, Thứ tự, Lời gọi, Xung đột, Chất lượng hoặc Thay đổi. Danh sách gợi ý xếp tối đa 100 trường theo số quan hệ. Khi so sánh, nhập revision cũ thuộc cùng nguồn và epoch. Kết quả giới hạn ở dữ liệu còn đọc được tại từng mốc. Thay đổi quyền có thể làm thay đổi số lượng. Phần chi tiết lấy mẫu 12 đối tượng thay đổi và tối đa 6 giá trị đã thấy ở cả hai mốc cho mỗi đối tượng.
+
+Hai migration 085 và 086 giới hạn phép chiếu theo bảng, tổ tiên và cấu hình liên quan. Định nghĩa gần nhất được phân giải trước khi lọc quyền. Nếu không được đọc, hệ thống không tự thay nó bằng định nghĩa cha. Bộ phân tích tĩnh nhận diện truy cập theo tên cố định, một số bí danh, truy vấn và tác dụng như phát sự kiện. Chu trình là dấu hiệu cần kiểm tra. Không thể suy ra đệ quy khi chạy chỉ từ đồ thị.
+
+### Dựng lại chỉ mục
+
+Thêm `--all` cuối lệnh dưới đây để xử lý mọi tài nguyên đang hoạt động theo lô 128 khi nâng cấp bộ phân tích. Chờ đồng bộ hoàn tất và dùng đúng revision hiện tại. Lệnh không tải dữ liệu từ PDI.
+
+Khi xuất bản `sys_script`, hệ thống phân tích thêm `filter_condition` để tạo cạnh đọc và `template` để tạo cạnh ghi. Với dot-walk, Graph chỉ gắn trường đầu tiên trên bảng nhận. Vế phải thông thường là giá trị, chỉ các toán tử so sánh trường được hỗ trợ mới tạo thêm cạnh đọc. Bộ phân tích không chạy JavaScript trong giá trị. Cú pháp chưa nhận diện, giá trị JavaScript và giới hạn phân tích được đánh dấu chẩn đoán. Các quyền trên `collection` và trường chứa biểu thức phải cùng được cấp. Cạnh lưu locator của mệnh đề và dùng cơ chế phân giải bảng cha, kiểm tra quyền như cạnh mã nguồn.
+
+Trên bản Docker cá nhân, dùng `docker exec lake-personal-app-1 node scripts/reindex-rules.ts SOURCE_UUID REVISION` với ID nguồn và revision đã xuất bản. Lệnh chạy trong giao dịch có khóa nguồn, kiểm tra phiên bản và checksum nội dung, chỉ cập nhật chỉ mục Business Rule cần đổi. Nếu kiểm tra số rule thất bại thì giao dịch hoàn tác. Báo cáo đếm rule đã lập chỉ mục, rule có bằng chứng lọc, số tham chiếu đọc, ghi và số chẩn đoán điều kiện. Các số này chưa phản ánh số cạnh sau lọc quyền và phân giải. Hãy mở snapshot mới sau khi dựng lại.
+
+Lệnh dùng dữ liệu có sẵn và không gọi PDI. Bản cũ thiếu `advanced`, `template` hoặc `abort_action` cần chạy backend mới, cập nhật lựa chọn trường trên kết nối và đồng bộ đầy đủ trước khi đánh giá hành động khai báo. Không suy ra một rule không ghi gì chỉ vì script rỗng. Đối chiếu [ví dụ XML sys_script](https://gist.github.com/asimpkin/40613887eb22081f45cc97bea9075dac) khi kiểm tra các trường cấu hình.
+
 [Chỉ mục](README.md) · [Mô hình lưu](data-model.md) · [Xử lý nội dung](processing.md) · [Truy vấn](retrieval.md) · [Giao diện](content-graph.md)
 
 P3 cung cấp phiên bản nguồn có quyền và locator. P4 biến chúng thành nút, tham chiếu và khẳng định kiểm chứng được. P5 có thể bổ sung gợi ý. P6 trả đồ thị đã lọc. P7 thêm lớp riêng. Cài mới, kết nối thành công hoặc discovery xong đều chưa sinh nút. Quy tắc dưới đây dành cho backend mục tiêu, vượt phạm vi trình xem tệp cục bộ.

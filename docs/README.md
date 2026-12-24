@@ -1,6 +1,10 @@
 # Universal Context Lake · Bộ tài liệu sản phẩm và kỹ thuật
 
-Ngày lập 18/12/2026 · Phiên bản thiết kế 1.1 · Dự án mới
+[Dùng Graph đã lưu trong GitHub Copilot](copilot-graph.md)
+
+Thiết kế ban đầu ngày 18/12/2026 · Cập nhật triển khai ngày 21/12/2026
+
+**[Bản nâng cấp P8–P17](phases/P8-P17-run.md)** · [Chạy ứng dụng](phases/P6-run.md) · [Đánh giá kỹ thuật](graph-retrieval-review.md) · [Đo hiệu năng](benchmark.md)
 
 **[Mở Graph Explorer](../explorer/index.html)** · [Đồ thị nội dung](content-graph.md) · [Lộ trình và 57 nhiệm vụ](phases/README.md)
 
@@ -8,11 +12,11 @@ Ngày lập 18/12/2026 · Phiên bản thiết kế 1.1 · Dự án mới
 
 Hệ thống mới có **0 nguồn nội dung, 0 tài liệu, 0 node và 0 cạnh**. Chỉ dữ liệu thực sự được nhập mới tạo graph. Mục tiêu là cho người dùng và agent xem được bên trong tài liệu, bản ghi, schema và những nguồn được cấp quyền, rồi lần theo bằng chứng liên kết chúng. Một người có thể bắt đầu từ một file riêng. Nhóm có thể chia sẻ cùng một tập dữ liệu và nhận bản mới sau khi publish.
 
-Đây là tài liệu mục tiêu và kế hoạch từ cơ sở dữ liệu trống. Các tên tổ chức, record và tài liệu trong ví dụ dành cho thiết kế và kiểm thử. Chưa có dịch vụ production, số liệu tải thực hoặc dữ liệu khách hàng. UI cục bộ đi kèm chỉ dựng đồ thị từ tệp do người dùng chọn trong phiên hiện tại.
+Các chương thiết kế và kế hoạch mô tả mục tiêu. Đọc các hướng dẫn chạy từng giai đoạn để biết chức năng hiện có. Các tên tổ chức, record và tài liệu trong ví dụ dành cho thiết kế và kiểm thử. Chưa có dịch vụ production, số liệu tải thực hoặc dữ liệu khách hàng. Bản HTML ngoại tuyến giữ dữ liệu trong tab. Ứng dụng Docker lưu dữ liệu trong volume, hỗ trợ ServiceNow, Graph và hỏi đáp cục bộ.
 
 ## Lần đầu đọc tài liệu
 
-- **Muốn kết nối ServiceNow** — Đọc [quy trình vận hành kết nối](connectors/management.md) rồi tới [OAuth, bảng, phân trang và xử lý ACL](connectors/servicenow.md). Tài liệu mô tả hệ thống sẽ hoạt động sau triển khai. Chưa có màn hình hay dịch vụ để nhập credential thật.
+- **Muốn kết nối ServiceNow** — Đọc [quy trình vận hành kết nối](connectors/management.md) rồi tới [OAuth, bảng, phân trang và xử lý ACL](connectors/servicenow.md). Trên ứng dụng cục bộ, xem [hướng dẫn thêm kết nối](phases/P6-run.md#nguồn-ngoài).
 - **Muốn agent bắt đầu build** — Đọc [sổ tay kỹ thuật](engineering.md), [hợp đồng truyền dữ liệu](contracts/README.md) và [P0](phases/P0.md). Khởi tạo rỗng. Đối chiếu từng task với ca nghiệm thu theo cổng.
 - **Muốn xem graph ngay** — Mở [file HTML độc lập](../Graph-Explorer.html), chọn file của bạn. Tách heading và tham chiếu rõ ràng tại trình duyệt. Không chạy mô hình, không truyền file đi.
 - **Muốn biết sản phẩm khi hoàn thiện có những màn hình gì** — Xem [quy trình và giao diện](product.md) và [Graph Explorer](content-graph.md).
@@ -44,7 +48,7 @@ Hệ thống mới có **0 nguồn nội dung, 0 tài liệu, 0 node và 0 cạn
 | [P4](phases/P4.md) | Entity resolution, liên kết cấu hình với tài liệu và bảo trì graph |
 | [P5](phases/P5.md) | Chunk, embedding tùy chọn, retrieval có trích dẫn |
 | [P6](phases/P6.md) | REST, MCP, Graph Explorer, quản trị, tài liệu, nguồn và jobs |
-| [P7](phases/P7.md) | Cá nhân hóa, duyệt chia sẻ, hạn mức và đối soát chi phí |
+| [P7](phases/P7.md) | [Chạy thử P7](phases/P7-run.md), [ngữ cảnh developer và tác động theo quyền](phases/P7-context.md), cá nhân hóa, duyệt chia sẻ, hạn mức và đối soát chi phí |
 | [P8](phases/P8.md) | Diễn tập khôi phục, pilot thực và quyết định phát hành |
 
 Chín giai đoạn gồm 57 nhiệm vụ và 34 ca nghiệm thu chính. File nội bộ hoạt động độc lập. ServiceNow là adapter ngoài đầu tiên, phạm vi mặc định không có bảng nào được chọn. Git và wiki là các ví dụ mở rộng. Quota tối thiểu, quyền và audit được đặt trước xử lý dữ liệu tốn kém.

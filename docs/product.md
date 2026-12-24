@@ -101,3 +101,19 @@ Trong pilot, cập nhật trạng thái bằng polling có khoảng nghỉ tăng
 ## 6. Tiêu chí nghiệm thu giao diện
 
 Thử bằng bàn phím và chuột ở desktop và màn hình hẹp. Đo thời gian từ màn hình rỗng tới tài liệu đầu tiên và tới revision nguồn đầu tiên. Dùng ba tài khoản độc lập, hai nguồn cấu hình trùng ID gốc và một hướng dẫn nội bộ. Thực hiện S1–S6 trong [đặc tả](specification.md), DG0–DG5 trong [đồ thị](content-graph.md) và kiểm thử P6/P7. Khi model tắt, người dùng vẫn phải xem được relation và nguồn bằng chứng đã xuất bản. Khi cả hai hệ thống ngoài lỗi, thư viện nội bộ có quyền hợp lệ vẫn hoạt động.
+
+## 7. Giao diện developer dự kiến từ P7
+
+Mở vào đồ thị khi đã có nguồn. Thanh trên cùng hiển thị workspace, instance, scope, Update Set và thời điểm đồng bộ. Khi đổi ngữ cảnh, xóa lựa chọn cũ, kiểm tra quyền và tải lại dữ liệu trước khi cho thao tác. Khi chưa có nguồn, đưa người dùng đến **Thêm nguồn dữ liệu**.
+
+| Khu vực | Hành vi dự kiến |
+|---|---|
+| Điều hướng trái | Đồ thị, Nguồn dữ liệu, Thay đổi của tôi, Trí nhớ và các đối tượng đã ghim |
+| Đồ thị trung tâm | Chuyển giữa cấu trúc, phụ thuộc, tác động và thay đổi của tôi. Bắt đầu từ bảng chính rồi mở rộng theo yêu cầu. Dùng nhãn và biểu tượng cùng màu sắc |
+| Chi tiết đối tượng | Xem thuộc tính, điều kiện, mã, bằng chứng, lịch sử và so sánh theo quyền. Phân biệt bản hiện hành với bản trong Update Set |
+| Nguồn dữ liệu | Thêm kết nối, chọn phạm vi nghiệp vụ, duyệt đồng bộ. Hiện từng bước crawl, chia đoạn, tạo vector và dựng quan hệ theo số liệu thật |
+| Thay đổi của tôi | Chọn Update Set, đối chiếu bản hiện hành, xem khả năng xung đột và yêu cầu review. Báo thiếu lịch sử khi không thể so sánh |
+| Trí nhớ | Xem, chỉnh sửa, xóa hoặc tắt tùy chọn riêng. Cho biết nguồn gốc và hạn dùng của nội dung ghi nhớ khi còn quyền |
+| Trợ lý bên phải | Khi có AI, hiện phạm vi đang dùng và bằng chứng cho từng kết luận. Chọn trích dẫn để xem node tương ứng. Chọn node để đưa vào câu hỏi. Giữ đồ thị và tìm kiếm dùng được khi AI tắt |
+
+Với câu hỏi “Sửa X trên Incident ảnh hưởng gì?”, hiển thị kiểu thay đổi, rủi ro, phạm vi và độ tin cậy theo [chính sách P7](phases/P7-context.md). Không vẽ nút khóa hay chừa khoảng trống cho đối tượng bị ẩn. Chỉ hiện hành động yêu cầu review khi có quy trình xử lý thật. Chức năng trò chuyện là định hướng sau khi kiểm chứng quyền, chưa thuộc nghiệm thu LLM trong P7.

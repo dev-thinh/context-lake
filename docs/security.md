@@ -1,5 +1,11 @@
 # Bảo mật và vòng đời dữ liệu
 
+## Bản triển khai P8–P17
+
+Khi phân giải lại, hệ thống kiểm tra quyền hiện tại, trạng thái nguồn, quyết định truy cập và độ mới. Chỉ dùng lại thống kê và mã băm từ snapshot còn hạn cùng tenant, người dùng và phạm vi khớp. Mỗi snapshot mới có khóa ký riêng. Thay đổi ánh xạ làm mất hiệu lực snapshot cũ. Lệnh ghi bảo trì có trigger cần thiết lập đúng tenant và actor trong giao dịch.
+
+[Ticket bằng chứng](api.md) dùng HMAC-SHA256 ràng buộc snapshot, câu hỏi và toàn bộ danh sách trích đoạn theo thứ tự. Phần hội thoại trước và nhãn hiển thị nằm ngoài chữ ký. Kiểm tra quyền vẫn áp dụng khi dùng ticket. Không ghi khóa ký, ticket hoặc trích đoạn riêng vào nhật ký vận hành.
+
 [Bộ tài liệu](README.md) · [Mô hình dữ liệu](data-model.md) · [Tiếp nhận và đồng bộ](ingestion.md)
 
 Tài liệu này quy định các điều kiện để mở quyền đọc, ghi và xử lý nền. Đối chiếu [đặc tả](specification.md), [kiến trúc](architecture.md) và [hợp đồng API](api.md) khi triển khai. Các ca phủ định trong [kế hoạch kiểm thử](testing.md) là điều kiện phát hành.
@@ -66,3 +72,7 @@ Phân biệt gỡ tham chiếu, thu hồi grant và xóa tài liệu. Khi xóa, 
 ## Lưu trữ trước P2
 
 Giới hạn tái sử dụng object cục bộ trong tenant, source và epoch. Không trả khóa vật lý. Kiểm tra quyền trước và sau khi đọc, kiểm tra digest và từ chối khi file hỏng. Xem [phạm vi P1.5](phases/P1.5.md).
+
+## Công bố kết luận tác động trong P7
+
+Mặc định giữ nguyên quy tắc [truy xuất](retrieval.md) về ẩn cả sự tồn tại của dữ liệu bị cấm. Chỉ dịch vụ biệt lập được cấp phép mới có thể tạo kết luận hạn chế theo [chính sách công bố P7](phases/P7-context.md). Kết luận là đầu ra riêng được kiểm tra quyền, có mẫu cố định, phiên bản chính sách và audit. Không đưa dữ liệu gốc bị ẩn vào mô hình, đường đi, chỉ mục cá nhân hoặc prompt. Mất quyền thì đánh giá lại cả kết luận đã lưu và mọi nội dung dẫn xuất trước khi dùng.

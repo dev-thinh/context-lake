@@ -1,5 +1,7 @@
 # Kế hoạch triển khai Context Lake
 
+Sau P7, xem [hướng dẫn P8–P17](P8-P17-run.md) và [kế hoạch nâng cấp](../superpowers/plans/2026-12-20-context-lake.md).
+
 [Bộ tài liệu](../README.md) · [Đặc tả sản phẩm](../specification.md) · [Kiến trúc](../architecture.md) · [Hợp đồng API](../api.md)
 
 Đây là kế hoạch xây hệ thống mới từ cơ sở dữ liệu trống. Không có bước chuyển dữ liệu, khóa, tài khoản, chỉ mục hoặc trạng thái đồng bộ từ sản phẩm cũ. Các tệp mã, câu lệnh, kiểm thử và báo cáo bên dưới là **đầu ra dự kiến**. Tất cả các cổng nghiệm thu đều đang chờ thực hiện.
@@ -18,7 +20,7 @@ Có thêm [P1.5](P1.5.md) bên cạnh **9 giai đoạn, 57 nhiệm vụ và 34 c
 | [P4 · Đồ thị cấu trúc](P4.md) | G3 | Dữ liệu, bảo mật | Phân tích AST, phân giải thực thể, kiểm tra từng cạnh và cập nhật theo thay đổi | G4 · FR16 · G4.1–G4.4 |
 | [P5 · Chia đoạn và tìm kiếm](P5.md) | G4 | Truy vấn | Truy xuất có trích dẫn, tái sử dụng embedding theo quyền, vẫn tìm được khi model tắt | G5 · FR17 · G5.1–G5.3 |
 | [P6 · REST, MCP và UI](P6.md) | G5 | Backend, frontend | Đọc đa nguồn, Graph Explorer, quản trị, Data Sources, Jobs và tài liệu qua API thật | G6 · FR06–FR10, FR18 · G6.1–G6.8 |
-| [P7 · Cá nhân hóa và chi phí](P7.md) | G6 | Dữ liệu, sản phẩm | Lớp riêng, duyệt chia sẻ, hạn mức, sổ sử dụng, đối soát | G7 · FR11–FR12 · G7.1–G7.2 |
+| [P7 · Cá nhân hóa và chi phí](P7.md) | G6 | Dữ liệu, sản phẩm, bảo mật | [Ngữ cảnh developer, Update Set và tác động theo quyền](P7-context.md), duyệt chia sẻ, hạn mức, sổ sử dụng, đối soát | G7 · FR11–FR12 · G7.1–G7.2 |
 | [P8 · Vận hành và phát hành](P8.md) | G7 | Vận hành, chủ sản phẩm | Đo tải, diễn tập phục hồi, pilot thực và quyết định mở rộng | G8 · FR13 · G8.1–G8.2 |
 
 ## Bản đồ phụ thuộc
