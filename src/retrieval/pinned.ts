@@ -62,6 +62,28 @@ async function queryVector(db: Sql, query: string) {
   }
 }
 
+// Resolve external keys through the pinned projection, never the unfiltered resource table.
+export async function systemIds(db: Sql, snapshot: Snapshot, keys: string[]) {
+  const { rows } = await db.query<{ key: string; id: string }>(
+    `select k.key,min(r.resource::text) id from unnest($3::text[]) k(key)
+      cross join lateral lake.context_rows($1,$2,k.key,k.key,null,null,null) r
+      where r.exact and r.field='sys_id' and r.body=k.key
+      group by k.key having count(distinct r.resource)=1`,
+    [snapshot.workspace_id, JSON.stringify(snapshot.sources), keys],
+  )
+  return new Map(rows.map(r => [r.key, r.id]))
+}
+
+export function matchPriority({ node, match }: Hit, normalized: string) {
+  if (node.id === normalized || match?.split('+').includes('id')) return 6
+  const name = node.label?.normalize('NFC').toLowerCase() ?? ''
+  if (name === normalized) return node.kind === 'table' || node.kind === 'field' ? 5 : 4
+  if (match?.split('+').includes('alias')) return 3
+  if (node.kind === 'field' && name.endsWith('.' + normalized)) return 2
+  if (name.startsWith(normalized)) return 1
+  return 0
+}
+
 export async function search(
   db: Sql,
   snapshot: Snapshot,
@@ -72,7 +94,8 @@ export async function search(
   const sources = snapshot.sources.filter(
     (s) => !filters.source_ids || filters.source_ids.includes(s.source_id),
   )
-  const query = (body.query as string | undefined)?.trim().normalize('NFC')
+  const term = (body.query as string | undefined)?.trim().normalize('NFC')
+  const query = term && /^[a-f0-9]{32}$/i.test(term) ? term.toLowerCase() : term
   if (query !== undefined && (!query || Buffer.byteLength(query) > 4096 || query.includes('\0')))
     throw Error('INVALID_REQUEST')
   if (body.mode === 'ranked' && !query) throw Error('INVALID_REQUEST')
@@ -80,6 +103,16 @@ export async function search(
   const pins = JSON.stringify(sources)
   const tags = filters.tags?.length ? filters.tags : null
   const resourceId = query && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(query)
+  if (query && /^[a-f0-9]{32}$/.test(query) && body.mode === 'ranked' && !tags) {
+    const id = (await systemIds(db, { ...snapshot, sources }, [query])).get(query)
+    if (id) {
+      const { rows } = await db.query<{ item: Node }>(
+        `select item from lake.context_lookup($1,$2,$3) where ($4::text[] is null or item->>'kind'=any($4))`,
+        [snapshot.workspace_id, pins, [id], filters.kinds],
+      )
+      if (rows.length) return { hits: rows.map(({ item }) => ({ node: item, match: 'id' })), limited: false }
+    }
+  }
   if (resourceId && body.mode === 'ranked' && !tags) {
     const { rows } = await db.query<{ item: Node }>(
       `select item from lake.context_lookup($1,$2,array[lower($3)])
@@ -196,14 +229,9 @@ export async function search(
       }
     }
   }
-  const priority = ({ node, match }: Hit) => {
-    if (node.id === query) return 4
-    if (match?.split('+').includes('id')) return 3
-    if (node.label?.toLowerCase() !== query?.toLowerCase()) return 0
-    return node.kind === 'table' || node.kind === 'field' ? 2 : 1
-  }
+  const normalized = query?.toLowerCase() ?? ''
   const hits = body.mode === 'ranked'
-    ? [...result.values()].sort((a, b) => priority(b) - priority(a))
+    ? [...result.values()].sort((a, b) => matchPriority(b, normalized) - matchPriority(a, normalized))
     : [...result.values()].sort((a, b) => a.node.id.localeCompare(b.node.id))
   // Fusion also diversifies documents. Do not report completion if that cap
   // suppressed a distinct resource, even if every SQL branch fit its budget.

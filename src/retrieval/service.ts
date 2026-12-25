@@ -4,7 +4,7 @@ import { loadSnapshot, resolve } from '../context/resolve.ts'
 import { pagination } from '../context/cursor.ts'
 import { parseGraph, type GraphRow, type Node, type Edge } from '../graph/visibility.ts'
 import type { Row } from './citations.ts'
-import { search, excerpts, rankingKey } from './pinned.ts'
+import { search, excerpts, rankingKey, systemIds } from './pinned.ts'
 import { traverse } from './neighbors.ts'
 import { analyzeTable } from './tableAnalysis.ts'
 import { developer, impact } from '../context/developer.ts'
@@ -127,6 +127,13 @@ export async function query(
     })) as { nodes: { id: string }[] }
     if (!shared.nodes.length) throw Error('INVALID_REQUEST')
     return compose(db, snapshot, String(body.resource_id), shared, budget)
+  }
+  const inspect = path === '/inspect'
+  if (inspect && Array.isArray(body.resource_ids)) {
+    const ids = (body.resource_ids as string[]).map(id => id.trim().toLowerCase())
+    const external = [...new Set(ids.filter(id => /^[a-f0-9]{32}$/.test(id)))]
+    const resolved = external.length ? await systemIds(db, snapshot, external) : new Map<string, string>()
+    body = { ...body, resource_ids: ids.map(id => resolved.get(id) ?? id) }
   }
   const { after, sign } = pagination(snapshot, path, body)
   const direct = path === '/graph/expand' && Number(body.depth ?? 1) === 1
@@ -258,16 +265,17 @@ export async function query(
     }
     return finish(result(fittingPrefix(items.length, (n) => fits(result(n)))))
   }
-  const inspect = path === '/inspect'
   const isPath = path === '/graph/path'
   if (!inspect && !isPath && path !== '/graph/expand' && path !== '/impact') throw Error('NOT_FOUND')
-  const roots = [
+  const requested = [
     ...new Set(
       (body.resource_ids ??
         body.root_ids ??
         (inspect ? [] : isPath ? [body.from_id, body.to_id] : [body.resource_id])) as string[],
     ),
   ]
+  const tolerant = inspect && body.allow_partial === true
+  const roots = tolerant ? requested.filter(id => nodes.has(id)) : requested
   roots.forEach(get)
   const edgeIds = body.edge_ids as string[] | undefined
   const walk = direct
@@ -275,7 +283,14 @@ export async function query(
     : inspect
       ? { ids: roots, edges: graph.edges.filter((e) => edgeIds?.includes(e.id)), reason: 'complete' }
       : traverse(graph, path, body, isPath ? roots.slice(0, 1) : roots)
-  if (edgeIds && walk.edges.length !== new Set(edgeIds).size) throw Error('NOT_FOUND')
+  if (roots.length !== requested.length || (edgeIds && walk.edges.length !== new Set(edgeIds).size)) {
+    if (!tolerant) throw Error('NOT_FOUND')
+    walk.reason = 'partial_coverage'
+    if (warnings.length < 100) warnings.push({
+      code: 'UNRESOLVED_IDS',
+      message: 'Use node IDs from lake_search or edge IDs and endpoints from lake_expand in this snapshot.',
+    })
+  }
   if (!inspect && graph.gaps.length && walk.reason === 'complete' && !(isPath && walk.ids.length))
     walk.reason = 'partial_coverage'
   const start = direct
@@ -333,7 +348,13 @@ export async function query(
     if (isPath && more) return { ...data, nodes: [], edges: [], path: [] }
     return { ...data, nodes: [...selected.values()], edges, ...(isPath ? { path: walk.ids } : {}) }
   }
-  for (const id of after ? [] : walk.ids) {
+  if (inspect && roots.length) {
+    const metadata = roots.map(id => render(get(id)))
+    const compact = (n: number) => ({ ...info('token_limit'), nodes: metadata.slice(0, n), edges: [] })
+    if (!fits(compact(metadata.length)))
+      return finish(compact(fittingPrefix(metadata.length, n => fits(compact(n)))))
+  }
+  for (const id of after || inspect ? [] : walk.ids) {
     if (selected.size === limitNodes) return finish(result('node_limit', true))
     selected.set(id, render(get(id)))
     if (!fits(result(walk.reason))) {
@@ -341,25 +362,28 @@ export async function query(
       return finish(result('token_limit', true))
     }
   }
-  // Reserve space for all requested IDs before filling in optional text.
-  // This also lets a view validate many references within one token budget.
+  // Round-robin evidence prevents long scripts from displacing other requested nodes.
+  // Probe whole prefixes instead of tokenizing a growing JSON object for every row.
   if (inspect && roots.length) {
-    for (let index = 0; index <= 20; index++) {
-      let found = false
+    const order: string[] = []
+    let overflow = false
+    for (let i = 0; i < 20; i++)
       for (const id of roots) {
-        const candidates = rows.get(id)
-        if (!candidates?.[index]) continue
-        found = true
-        if (index === 20) return finish(result('token_limit'))
-        const previous = selected.get(id)!
-        selected.set(id, render(get(id), candidates.slice(0, index + 1)))
-        if (!fits(result('token_limit'))) {
-          selected.set(id, previous)
-          return finish(result('token_limit'))
-        }
+        const available = rows.get(id)?.length ?? 0
+        if (available > 20) overflow = true
+        if (i < available) order.push(id)
       }
-      if (!found) break
+    function nodePage(length: number) {
+      const take = new Map<string, number>()
+      for (let i = 0; i < length; i++) take.set(order[i], (take.get(order[i]) ?? 0) + 1)
+      const reason = overflow || length < order.length ? 'token_limit' : walk.reason
+      return {
+        ...info(reason),
+        nodes: roots.map(id => render(get(id), rows.get(id)?.slice(0, take.get(id) ?? 0))),
+        edges: [],
+      }
     }
+    return finish(nodePage(fittingPrefix(order.length, n => fits(nodePage(n)))))
   }
   const baseSize = selected.size
   const sizes = [baseSize]
@@ -397,6 +421,17 @@ export async function query(
   }
   if (isPath) return finish(fits(page(edges.length)) ? page(edges.length) : result('token_limit', true))
   const response = page(fittingPrefix(edges.length, (n) => fits(page(n))))
+  if (inspect && edges.length && !response.edges.length) {
+    // Keep identifiers, versions and locators even if repeated excerpts would consume the page.
+    const slim = (n: number) => ({
+      ...info('token_limit'),
+      nodes: rendered.slice(0, sizes[n]).map(node => render(get(node.id))),
+      edges: edges.slice(0, n).map(e => ({
+        ...e, evidence: e.evidence.slice(0, 1).map(({ excerpt, ...proof }) => proof),
+      })),
+    })
+    return finish(slim(fittingPrefix(edges.length, n => fits(slim(n)))))
+  }
   const relations = body.relations as string[] | undefined
   if (
     path !== '/graph/expand' ||

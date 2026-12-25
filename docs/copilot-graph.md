@@ -5,7 +5,7 @@ Trên devbox Linux, dùng [hướng dẫn Native](native.md).
 ## Mở trên máy cá nhân
 
 1. Mở thư mục gốc `context-lake` trong VS Code. Dùng `docker ps` để kiểm tra `lake-personal-app-1`. Chỉ chạy `pnpm local` nếu ứng dụng đang tắt. Khi cần đăng nhập lại, dùng `pnpm local:login` và giữ kín liên kết.
-2. Trong Context Lake, mở **Nguồn dữ liệu → Xác minh quyền đọc** cho đúng PDI. Quyền xác minh cá nhân có thời hạn 30 phút. Kiểm tra kết nối nếu nguồn vẫn bị chặn.
+2. Chọn nguồn ServiceNow đã xuất bản trong workspace chung. Kiểm tra kết nối nếu nguồn bị chặn. Sau migration 090, đọc graph chung không yêu cầu xác minh PDI cá nhân.
 3. Mở **MCP: List Servers** trong Command Palette. Kiểm tra lệnh trong [cấu hình workspace](../.mcp.json) trước khi cho phép chạy `context-lake`. Trong Copilot Chat, chọn chế độ Agent và kiểm tra danh sách công cụ. Xem [hướng dẫn cấu hình MCP của VS Code](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) nếu máy không nhận tệp.
 4. Thử câu hỏi sau trong Copilot Chat.
 
@@ -17,7 +17,7 @@ Trên devbox Linux, dùng [hướng dẫn Native](native.md).
 
 Khi xuất bản, PostgreSQL lưu phiên bản, tham chiếu, thuật ngữ và cạnh trong `graph_versions`, `graph_refs`, `graph_terms` và `local_edges`. Hệ thống dựng phần Graph được phép xem theo phạm vi truy vấn. Với cấu hình cá nhân mặc định, volume `lake-personal_database` giữ dữ liệu qua các lần dừng bằng `pnpm local:stop`. Giữ cả volume cơ sở dữ liệu và volume chứa tệp khi bảo trì. Không xóa volume hoặc đưa bản sao dữ liệu vào Git.
 
-`lake_open` lấy bản đã xuất bản gần nhất từ bộ nhớ cục bộ. Mỗi snapshot chỉ dùng trong tiến trình MCP đã mở nó và có hạn 15 phút. Hết hạn hoặc đổi phiên thì mở lại và đọc lại các kết quả liên quan trên cùng revision. Hết hạn snapshot hoặc quyền PDI không xóa Graph.
+`lake_open` lấy bản đã xuất bản gần nhất từ bộ nhớ cục bộ. Mỗi snapshot chỉ dùng trong tiến trình MCP đã mở nó và có hạn 15 phút. Hết hạn hoặc đổi phiên thì mở lại và đọc lại các kết quả liên quan trên cùng revision. Hết hạn snapshot không xóa Graph. Xem [chính sách đọc chung](security.md#đọc-chung-trong-tenant).
 
 | Công cụ | Công dụng |
 | --- | --- |
@@ -33,9 +33,16 @@ Khi xuất bản, PostgreSQL lưu phiên bản, tham chiếu, thuật ngữ và 
 | `lake_impact` | Xem phụ thuộc và lý do dừng |
 | `lake_inspect` | Kiểm tra bằng chứng của nút hoặc cạnh |
 
+## Gọi ít bước và xử lý thiếu bằng chứng
+
+1. Với một nguồn duy nhất, gọi lake_open trực tiếp. Nếu có nhiều nguồn hoặc workspace, dùng lake_catalog để chọn. Khi biết bảng và trường, dùng lake_analyze_impact trước. Khi chỉ biết tên, dùng lake_search với query và metadata_only=true. MCP suy ra ranked nếu bỏ mode và có query.
+2. Chỉ gọi lake_inspect cho bằng chứng còn thiếu. Lấy resource_ids từ items[].id hoặc objects[].id, cũng nhận sys_id duy nhất. Với cạnh, dùng edge_ids và endpoints theo thứ tự from_id, to_id. Copilot tự nhớ tối đa 512 cặp đầu mút mỗi snapshot từ kết quả đồ thị trước đó để tra một cạnh. Nội dung được đọc mới mỗi lần.
+3. MCP mặc định dùng 6.000 token cho inspect, giới hạn 8.000. Trình xử lý chấp nhận ID đơn dạng chuỗi, bỏ ID trùng và giới hạn max_tokens vượt trần công cụ. Nên gửi mảng theo schema, mỗi lần vài ID. Giá trị mặc định allow_partial=true giữ lại kết quả khi có ID không khớp. Chọn false nếu cần kiểm tra toàn bộ ID cùng lúc.
+4. Khi có UNRESOLVED_IDS, tìm lại ID trong đúng snapshot. Khi có token_limit, giảm số ID hoặc tăng max_tokens trong giới hạn. Khi gặp visit_limit, lấy cặp đầu mút từ lake_expand. Kết quả rỗng hoặc thiếu bằng chứng chưa đủ để kết luận không có quan hệ.
+
 ## Giới hạn và xử lý lỗi
 
-- `CHECK_SOURCE_AND_PDI_ACCESS` yêu cầu kiểm tra nguồn và xác minh quyền trong ứng dụng. `coverage=complete` chỉ mô tả độ phủ của bản đã lưu.
+- `CHECK_SOURCE_AND_PDI_ACCESS` yêu cầu kiểm tra trạng thái nguồn và kết nối. Coverage complete chỉ mô tả độ phủ của bản đã lưu.
 - Với `SELECT_SOURCE_AND_WORKSPACE`, chọn đúng `workspace_id` và `source_id` từ danh mục. Nếu gặp `SOURCE_NOT_FOUND`, kiểm tra quyền đọc và nguồn đã chọn.
 - Với `SNAPSHOT_EXPIRED`, gọi lại `lake_open`. Với `TABLE_UNRESOLVED` hoặc `FIELD_UNRESOLVED`, kiểm tra tên kỹ thuật, bảng cha và phạm vi đồng bộ trước khi kết luận.
 - MCP chạy qua `docker exec -i lake-personal-app-1 node scripts/copilot-mcp.ts`, dùng danh tính chủ ứng dụng cá nhân trong container. Cấu hình không chứa khóa đăng nhập. Chỉ bật trên máy cá nhân và workspace đáng tin cậy.
@@ -55,6 +62,6 @@ Sau khi cập nhật mã, khởi động lại riêng MCP `context-lake` trong V
 - Mỗi trang tối đa 40 đối tượng, mặc định 7.600 token E5. Truyền `next_offset` thành `offset` với cùng tham số. Khi cần, dùng `lake_inspect` để lấy thêm bằng chứng. Trong cùng hội thoại có thể bật `reuse_evidence:true` để bỏ bằng chứng đã nhận giống hệt ở cùng snapshot. MCP vẫn đọc lại từ backend và chỉ giữ dấu vân tay trong bộ nhớ.
 - Đặt biến môi trường `LAKE_BENCHMARK_FIELDS=priority,impact,urgency` để đổi bộ trường. Mặc định dùng assignment_group và assigned_to.
 
-Chạy `node scripts/benchmark-graph.ts` từ thư mục gốc khi có một nguồn được phép đọc. Có thể truyền tiếp ID nguồn và danh sách sys_id chuẩn cách nhau bằng khoảng trắng. Chương trình gọi MCP thật qua stdio, kiểm tra tập sys_id không trùng và trả mã lỗi nếu khác bộ chuẩn đã cung cấp. Kết quả chỉ ghi số liệu. Nếu phiên chưa có quyền, hãy xác minh lại trong ứng dụng.
+[Benchmark](../scripts/benchmark-graph.ts) lấy lệnh khởi động từ [.mcp.json](../.mcp.json) của repo, mặc định Docker. Cấu hình MCP của VS Code trên SSH không tự thay thế lệnh này. Chạy `node scripts/benchmark-graph.ts` từ thư mục gốc khi có một nguồn được phép đọc. Có thể truyền tiếp ID nguồn và danh sách sys_id chuẩn cách nhau bằng khoảng trắng. Chương trình gọi MCP thật qua stdio, kiểm tra tập sys_id không trùng và trả mã lỗi nếu khác bộ chuẩn đã cung cấp. Kết quả chỉ ghi số liệu. Nếu phiên chưa có quyền, hãy xác minh lại trong ứng dụng.
 
 Phân biệt `tool_calls` của kịch bản với `first_page.elapsed_ms` đo thời gian phân tích trang đầu. `text_e5_tokens` đo phần văn bản kết quả MCP bằng tokenizer E5 cục bộ. Đối chiếu số token tính phí, thời gian tạo câu trả lời và số lượt thật trong Copilot riêng. Khi chạy A/B, giữ cùng bản PDI, quyền, model, câu hỏi và phiên chat mới. Không dùng chính kết quả Graph để làm tập chuẩn.

@@ -476,6 +476,7 @@
           "snapshot_id": {"type":"string","minLength":1,"maxLength":160},
           "max_tokens": {"type":"integer","minimum":1,"maximum":8000},
           "resource_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":20},
+          "allow_partial": {"type":"boolean","description":"Return visible matches and a warning for unresolved IDs. Defaults to true on MCP."},
           "endpoints": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":2,"maxItems":2},
           "edge_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":20}
         },

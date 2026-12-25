@@ -1,10 +1,28 @@
 # Hợp đồng API v1 và MCP
 
+**Đọc chung từ 090.** [Phạm vi dữ liệu](security.md#đọc-chung-trong-tenant) áp dụng cho các truy vấn snapshot. GET /workspaces liệt kê workspace chung. GET /grants trả dòng read hiệu lực của người gọi theo từng liên kết workspace–nguồn. ID đó lấy từ etag của liên kết và không phải ID dùng để thu hồi riêng một người. Các grant ghi vẫn độc lập.
+
+**POST /v1/inspect.** Dùng resource_ids hoặc edge_ids, tối đa 20. Resource nhận UUID hoặc sys_id 32 ký tự hex khớp duy nhất trong snapshot. REST mặc định giữ lỗi NOT_FOUND khi có ID không khớp. Với `allow_partial=true`, nhận các kết quả xác định được, cờ truncated và cảnh báo UNRESOLVED_IDS. Phản hồi không phân biệt ID ngoài phạm vi với ID không tồn tại. [MCP](copilot-graph.md) mặc định bật tùy chọn này.
+
 [Chỉ mục](README.md) · [Truy vấn](retrieval.md) · [Quyền](security.md)
 
-Bản thiết kế để triển khai và viết contract test. UI ngoại tuyến không gọi những endpoint này. Tên ID trong ví dụ là dữ liệu giả dùng trong kiểm thử, không phải bản ghi tạo sẵn.
+## Đối chiếu runtime và hợp đồng
 
-**Hợp đồng đi kèm** — [OpenAPI](contracts/openapi.json), [MCP tools](contracts/mcp-tools.json), [schema job](contracts/jobs.schema.json) và [quy tắc kiểm thử](contracts/README.md). Dùng các file máy đọc được để sinh DTO. Chương này giải thích ngữ nghĩa, quyền và trường hợp lỗi.
+[OpenAPI](contracts/openapi.json) khai báo 98 thao tác dưới `/v1`. Các bảng nghiệp vụ bên dưới mô tả hợp đồng đích. Kiểm tra các ngoại lệ sau trước khi sinh client. ID trong ví dụ là dữ liệu kiểm thử.
+
+| Trường hợp | Cách dùng và giới hạn hiện tại |
+|---|---|
+| REST và HTTP MCP | [v1.ts](../src/http/v1.ts) yêu cầu cả `Authorization: Bearer <JWT>` và `X-Tenant-Id: <UUID>`. Header tenant chưa có trong OpenAPI. Cookie lake_session và X-CSRF-Token thuộc thiết kế. UI cá nhân lấy tenant và JWT từ fragment rồi xóa fragment khỏi thanh địa chỉ. |
+| POST /connections/{id}/events | API chưa xử lý sự kiện theo hợp đồng. Worker có đường riêng cho mô phỏng. Xem [giới hạn webhook](ingestion.md#5-nhận-sự-kiện-và-phát-lại-công-việc). |
+| POST /sources/{id}/refresh | [manageSources.ts](../src/http/manageSources.ts) kiểm tra partitions nhưng chưa chuyển bộ lọc cho refresh. Chỉ một resource_id mới được đổi thành external_id đích. Nhiều ID có thể gây quét rộng. |
+| GET /quotas | [Validator](../src/http/validate.ts) từ chối query period do thiếu khai báo trên operation. Bỏ tham số khi gọi. |
+| GET /documents/{id}/search | Route cũ của web được xử lý riêng ngoài OpenAPI. Không dựa vào route này khi sinh client mới. |
+| Danh sách quản trị | [page](../src/http/manageCommon.ts) cắt trang trên tập dòng đã tải, ký cursor theo kết quả và khóa trong tiến trình. Bắt đầu lại từ trang đầu nếu dữ liệu đổi hoặc tiến trình khởi động lại. Kiểm tra theo ID khi cần theo dõi thao tác tài liệu. |
+
+Các đường dẫn dưới đây cũng lấy tiền tố `/v1`. Xem [phạm vi hai giao diện MCP](contracts/README.md).
+
+- GET và POST `/graph-mappings` đọc và quản lý ánh xạ tài liệu. POST `/graph/rules` tra rule theo bảng. POST `/graph/analyze` có include_descendants và view. POST `/graph/expand` có personal_edges.
+- GET và POST `/local/pdi/{source_id}` phục vụ xác minh cá nhân. GET và POST `/local/servicenow` phục vụ danh mục và kết nối cục bộ. PUT `/local/servicenow/{id}` cập nhật thông tin kết nối. Kiểm tra chế độ chạy trước khi gọi.
 
 ## Lấy bằng chứng và hỏi AI cục bộ
 
@@ -17,7 +35,7 @@ Khi có trích đoạn, chuyển nguyên `ticket`, `snapshot_id`, `question` và
 ## 1. Quy ước
 
 - HTTPS, JSON UTF-8, thuộc tính snake_case. Thời điểm UTC ISO 8601. ID opaque, không dùng tên hiển thị làm khóa. Epoch và revision là số nguyên không âm truyền dưới dạng chuỗi thập phân để tránh mất độ chính xác. Phiên bản gốc có thể là commit hoặc ID provider.
-- Xác thực bằng phiên web an toàn hoặc Bearer có audience và quyền phù hợp. Tenant, actor và owner lấy từ phiên. Với cookie phải chống CSRF trên thao tác thay đổi trạng thái. Webhook có kênh xác thực riêng.
+- Gửi hai header xác thực ở bảng trên. Máy chủ kiểm tra danh tính và quyền trong tenant được chọn.
 - Server phát request_id. Mọi mutation của người dùng bắt buộc Idempotency-Key. Webhook xác thực riêng theo event ID và chữ ký. Khóa gắn tenant, actor, route và hash nội dung. Cùng khóa và payload trả cùng operation. Khác payload trả 409. Kiểm tra quyền lại trước khi trả kết quả cũ. Với thay thế, xóa và cập nhật dùng If-Match trên ETag hiện hành, trả 412 khi xung đột.
 - Danh sách trả items và next_cursor, null khi kết thúc. Mặc định 20, tối đa 100 mục. Cursor opaque ràng buộc actor, snapshot, bộ lọc, sort, limit và hạn dùng. Không dùng lại cursor sau thay đổi bộ lọc. Không trả tổng số chưa qua lọc quyền.
 - Dùng 200 cho đọc hoặc sửa xong, 201 cho bản ghi tạo đồng bộ, 202 cho công việc đã nhận bền vững kèm operation_id, 204 khi xóa hoàn tất. Trả Cache-Control private, no-store cho nội dung cá nhân hoặc có quyền động.
@@ -39,8 +57,8 @@ Tất cả đường dẫn HTTP trong bảng có tiền tố `/v1`. Đối tư�
 | GET /sources/{id}/runs | cursor và limit | Lịch sử lượt được phép, trạng thái và phiên bản |
 | PATCH /sources/{id} | Tạm dừng, bật lịch hoặc thay phạm vi qua discovery mới | Kiểm tra If-Match. Không cho sửa âm thầm nguồn của workspace khác |
 | GET /sources/{id}/status | source_id | epoch, published_revision, enrichment_revision, coverage, covered_through, trạng thái từng phân đoạn được phép |
-| POST /sources/{id}/refresh | resource_ids hoặc partitions, reason | 202, gộp yêu cầu trùng, giới hạn phạm vi và tần suất |
-| POST /connections/{id}/events | event ID, mốc thời gian, payload theo adapter và chữ ký | 202 sau ghi inbox bền vững. Một event gửi lại không tạo thêm thay đổi |
+| POST /sources/{id}/refresh | resource_ids hoặc partitions, reason | 202, xem giới hạn lọc theo ID và partition ở đầu trang |
+| POST /connections/{id}/events | event ID, mốc thời gian, payload theo adapter và chữ ký | Chưa hỗ trợ trên API. Mục tiêu là 202 sau ghi inbox bền vững. Một event gửi lại không tạo thêm thay đổi |
 | POST /documents | multipart file, title tùy chọn, scope mặc định personal | 202, document_id, operation_id và mức xử lý được duyệt. Tạo thư viện riêng lười khi ghi đầu tiên |
 | PUT /documents/{id} | multipart file và If-Match | Giữ version trước tới khi publish thành công |
 | DELETE /documents/{id} | If-Match | 202 sau chặn đọc và enqueue dọn bản dẫn xuất |

@@ -54,3 +54,31 @@ it('scopes Copilot to authorized ServiceNow sources and refuses arbitrary snapsh
     .toMatchObject({result:{structuredContent:{path:['a','b']}}})
   expect(JSON.stringify(await tool('expand',{snapshot_id:'pin',root_ids:['a']}))).toContain('SNAPSHOT_INVALIDATED')
 })
+
+it('normalizes inspect input and reuses only endpoint hints within a snapshot', async () => {
+  let seq = 0
+  const handle = copilotSession(async (path, args) => {
+    switch (path.split('?')[0]) {
+      case '/session': return {actor_id:'a'}
+      case '/sources': return {items:[{provider:'servicenow',source_id:'s',status:'active'}]}
+      case '/grants': return {items:[{action:'read',scope_id:'s',workspace_id:'w',principal_id:'a'}]}
+      case '/workspaces': return {items:[{workspace_id:'w'}]}
+      case '/contexts/resolve': return {snapshot_id:String(++seq),expires_at:new Date(Date.now()+60000).toISOString(),sources:[{source_id:'s'}]}
+      case '/graph/expand': return {edges:[{id:'edge',from_id:'a',to_id:'b'}]}
+      case '/inspect': return {args}
+      default: throw Error('unexpected')
+    }
+  })
+  const tool = (name:string, args:object={}) => handle({jsonrpc:'2.0',id:1,method:'tools/call',
+    params:{name:'lake_'+name,arguments:args}})
+  await tool('open')
+  await tool('expand',{snapshot_id:'1',root_ids:['a']})
+  await tool('open')
+  for (const snapshot_id of ['1','2']) {
+    const result = await tool('inspect',{snapshot_id,edge_ids:' edge ',max_tokens:12000,resource_ids:null})
+    expect(result).toMatchObject({result:{isError:false,structuredContent:{args:{
+      snapshot_id,edge_ids:['edge'],max_tokens:8000,allow_partial:true,
+    }}}})
+    expect(JSON.stringify(result).includes('endpoints')).toBe(snapshot_id==='1')
+  }
+})

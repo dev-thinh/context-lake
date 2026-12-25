@@ -1,12 +1,22 @@
 # Truy vấn, đồ thị và đóng gói ngữ cảnh
 
+## Xếp hạng và kiểm tra bằng chứng từ 090
+
+[Đường tìm kiếm](../src/retrieval/pinned.ts) ưu tiên ID, tên khớp toàn bộ (ưu tiên bảng và trường), alias, tên trường sau dấu chấm, tiền tố rồi các ứng viên còn lại. Giữ thứ tự hợp nhất RRF trong từng nhóm. Một sys_id duy nhất đã xác nhận qua trường sys_id của snapshot có thể đi thẳng tới context_lookup khi không lọc tag. Nhiều kết quả trùng ID ngoài cần thu hẹp nguồn. Bộ lọc loại vẫn áp dụng.
+
+[Inspect](../src/retrieval/service.ts) dành chỗ cho metadata rồi lấy lần lượt một trích đoạn mỗi node. Thử số lượng trích đoạn tăng theo cấp số nhân rồi tìm nhị phân trong khoảng vừa xác định. Khi cạnh đầu tiên quá dài, ưu tiên trả đầu mút và locator đầu tiên, đánh dấu token_limit. Không kết luận đủ bằng chứng khi truncated. [Cách gọi MCP](copilot-graph.md) nêu giới hạn và cách thử lại.
+
 [Chỉ mục](README.md) · [API](api.md) · [Dữ liệu](data-model.md) · [Phân giải thực thể](graph.md) · [Chia đoạn](processing.md) · [Bảo mật](security.md)
 
-Một request cần trả lời được ba câu hỏi. Người đọc được dùng những bằng chứng nào? Mỗi bằng chứng thuộc phiên bản nào? Phạm vi đã kiểm tra có đủ để kết luận hay chưa? REST, MCP và Graph Explorer dùng chung dịch vụ đọc trong ứng dụng TypeScript.
+Một request cần trả lời được ba câu hỏi. Người đọc được dùng những bằng chứng nào? Mỗi bằng chứng thuộc phiên bản nào? Phạm vi đã kiểm tra có đủ để kết luận hay chưa? REST, MCP và giao diện web dùng chung dịch vụ đọc trong ứng dụng TypeScript. Explorer ngoại tuyến đọc dữ liệu trong trình duyệt.
 
 ## Cách ứng dụng hiện tại truy xuất
 
-Ưu tiên ID và bí danh khi có thể trả lời chính xác mà không gọi E5. Với nhánh tìm kiếm vector E5, SQL có thể xét tối đa 100 ứng viên gần nhất khi có ít nhất 1.000 mục đủ quyền. Khi thiếu ứng viên, dùng nhánh tính chính xác. Việc có chỉ mục HNSW chưa chứng minh PostgreSQL luôn chọn chỉ mục đó. Khi thứ hạng hoặc tập kết quả thay đổi, bắt đầu lại từ trang đầu.
+[HTTP và MCP](../src/retrieval/service.ts) dùng [tìm kiếm theo snapshot](../src/retrieval/pinned.ts) với ID, alias và FTS. Nhánh E5 chỉ xét truy vấn ranked đủ điều kiện, tối đa 416 token, bỏ qua khi đã khớp ID, alias hoặc tên chính xác. Trigram và duyệt láng giềng không phải nhánh xếp hạng của đường này. [Tìm kiếm P5](../src/retrieval/search.ts) có phạm vi riêng.
+
+[Hiệu lực](../src/documents/validity.ts) được tính theo section, với ngày địa phương Asia/Ho_Chi_Minh và ngày kết thúc loại trừ. [Phân tích bảng](../src/retrieval/tableAnalysis.ts) qua POST /v1/graph/analyze dùng snapshot, trường và bằng chứng. Đọc [giới hạn phân tích](graph-analysis-review.md) trước khi kết luận từ quan hệ tĩnh. Các phần sau ghi cả mục tiêu thiết kế.
+
+Với nhánh tìm kiếm vector E5, SQL có thể xét tối đa 100 ứng viên gần nhất khi có ít nhất 1.000 mục đủ quyền. Khi thiếu ứng viên, dùng nhánh tính chính xác. Việc có chỉ mục HNSW chưa chứng minh PostgreSQL luôn chọn chỉ mục đó. Khi thứ hạng hoặc tập kết quả thay đổi, bắt đầu lại từ trang đầu.
 
 Xem [giới hạn duyệt và chọn trích đoạn](phases/P8-P17-run.md), [hợp đồng bằng chứng](api.md) và [số đo thực nghiệm](benchmark.md).
 
@@ -23,8 +33,8 @@ Xem [giới hạn duyệt và chọn trích đoạn](phases/P8-P17-run.md), [h�
 | Chế độ | Bằng chứng cần có | Khi không đạt |
 |---|---|---|
 | cached | Bản đã publish, quyền còn xác nhận được, coverage và thời điểm quan sát | Cho xem phần hợp lệ kèm cảnh báo thiếu hoặc cũ. Chặn phần không chứng minh được quyền |
-| bounded | Mọi phân đoạn cần thiết có coverage phù hợp, không còn thay đổi liên quan chưa xử lý và tuổi mốc đã bao phủ trong giới hạn | Gộp refresh cùng mục tiêu, chờ đến deadline, đánh giá lại. Hết thời gian báo chưa đủ mới theo API |
-| verify_source | Đọc lại trực tiếp đối tượng hoặc inventory liên quan với quyền phù hợp. Đối chiếu phiên bản, nội dung và quyền | Nếu thay đổi thì đồng bộ và chốt lại bản mới cho truy vấn latest. Nếu không thể đối chiếu, báo chưa xác minh và dừng quyết định phụ thuộc |
+| bounded | Coverage complete và tuổi covered_through trong giới hạn | [Kiểm tra độ mới](../src/context/freshness.ts) có thể xếp refresh nếu đủ quyền, trả FRESHNESS_UNMET ngay khi chưa đạt. Resolve lại sau khi Worker cập nhật |
+| verify_source | [Xác minh](../src/context/verify.ts) chỉ hỗ trợ file cục bộ ở revision mới nhất với coverage complete | Chỉ định ID hoặc partition. Nguồn ngoài có thể trả UNSUPPORTED_CAPABILITY |
 
 Tính tuổi từ thời điểm nguồn đã được kiểm tra đầy đủ cho phạm vi yêu cầu, có xét mốc trên an toàn. Thời điểm xuất bản và ngày sửa nội dung không chứng minh độ mới. Đồng hồ bất thường hoặc thiếu mốc là chưa biết. Đối với file nội bộ, kiểm tra manifest gốc đang được công bố và generation trong kho khi cần. Ghi phạm vi, thời điểm, native_ref đã kiểm tra và phiên bản ACL vào chứng cứ xác minh. Kiểm tra một trường không làm mới cả instance.
 

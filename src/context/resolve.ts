@@ -26,7 +26,7 @@ type Context = {
 }
 export type Snapshot = Context & { snapshot_id: string; signing_key: string }
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
-const ranking = 'id-alias-fts-e5-rrf-v4'
+const ranking = 'id-name-alias-fts-e5-rrf-v5'
 
 async function stamps(db: Sql, sources: Source[]) {
   const { rows } = await db.query<{ stamp: string; mapping: string | null }>(

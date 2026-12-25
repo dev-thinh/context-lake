@@ -40,7 +40,29 @@ export async function rpc(
   if (method === 'tools/list') return ok({ tools: catalog })
   if (method !== 'tools/call') return fail(-32601, 'Method not found')
   const tool = catalog.find((t) => t.name === params.name)
-  const args = params.arguments ?? {}
+  const supplied = params.arguments ?? {}
+  let args = supplied
+  if (args && typeof args === 'object' && !Array.isArray(args) && tool) {
+    const normalized = { ...args } as Body
+    const properties = (tool.inputSchema as { properties?: Record<string, { maximum?: number }> }).properties
+    const ceiling = properties?.max_tokens?.maximum
+    if (ceiling && Number.isSafeInteger(normalized.max_tokens) && Number(normalized.max_tokens) > ceiling)
+      normalized.max_tokens = ceiling
+    if (tool.name === 'lake_inspect') {
+      normalized.allow_partial ??= true
+      normalized.max_tokens ??= 6000
+      for (const key of ['resource_ids', 'edge_ids', 'endpoints']) {
+        if (normalized[key] == null) delete normalized[key]
+        if (typeof normalized[key] === 'string') normalized[key] = [normalized[key]]
+        const ids = normalized[key]
+        if (Array.isArray(ids) && key !== 'endpoints')
+          normalized[key] = [...new Set(ids.map(v => typeof v === 'string' ? v.trim() : v))]
+      }
+    }
+    if (tool.name === 'lake_search' && normalized.query && !normalized.mode)
+      normalized.mode = 'ranked'
+    args = normalized
+  }
   if (!tool) return fail(-32602, 'Invalid params')
   if (!matches(tool.inputSchema, args)) {
     const issues: string[] = []
@@ -52,7 +74,7 @@ export async function rpc(
           }
         ).properties ?? {},
       )) {
-        const value = (args as Body)[name]
+        const value = (supplied as Body)[name]
         if (value === null) issues.push(name + ' must be ' + rule.type + ' or omitted if optional')
         if (typeof value === 'number' && rule.maximum !== undefined && value > rule.maximum)
           issues.push(name + ' maximum ' + rule.maximum)
