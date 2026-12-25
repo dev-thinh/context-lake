@@ -2,15 +2,19 @@
 
 [Đọc Graph đã xuất bản trong GitHub Copilot](copilot-graph.md)
 
-### Phân tích bảng với structure-v5
+### Phân tích bảng với structure-v6
 
-Trong Graph, chọn bảng theo tên kỹ thuật rồi mở Theo trường, Thứ tự, Lời gọi, Xung đột, Chất lượng hoặc Thay đổi. Danh sách gợi ý xếp tối đa 100 trường theo số quan hệ. Khi so sánh, nhập revision cũ thuộc cùng nguồn và epoch. Kết quả giới hạn ở dữ liệu còn đọc được tại từng mốc. Thay đổi quyền có thể làm thay đổi số lượng. Phần chi tiết lấy mẫu 12 đối tượng thay đổi và tối đa 6 giá trị đã thấy ở cả hai mốc cho mỗi đối tượng.
+[Đánh giá phạm vi, giới hạn và việc cần kiểm chứng](graph-analysis-review.md)
 
-Hai migration 085 và 086 giới hạn phép chiếu theo bảng, tổ tiên và cấu hình liên quan. Định nghĩa gần nhất được phân giải trước khi lọc quyền. Nếu không được đọc, hệ thống không tự thay nó bằng định nghĩa cha. Bộ phân tích tĩnh nhận diện truy cập theo tên cố định, một số bí danh, truy vấn và tác dụng như phát sự kiện. Chu trình là dấu hiệu cần kiểm tra. Không thể suy ra đệ quy khi chạy chỉ từ đồ thị.
+Trong Graph, chọn bảng theo tên kỹ thuật rồi mở Theo trường, Thứ tự, Lời gọi, Xung đột, Chất lượng hoặc Thay đổi. Danh sách gợi ý xếp tối đa 100 trường theo số quan hệ. Khi so sánh, nhập revision cũ thuộc cùng nguồn và epoch. Kết quả giới hạn ở dữ liệu còn đọc được tại từng mốc. Thay đổi quyền có thể làm thay đổi số lượng. Phần chi tiết lấy mẫu 12 đối tượng thay đổi và tối đa 6 trường mỗi đối tượng, kể cả trường chỉ thấy ở một mốc. Với mã nguồn và biểu thức, giao diện chỉ báo đã thay đổi.
+
+Khi có `fields`, `/graph/analyze` mặc định xét cả bảng con. Đặt `include_descendants: false` để chỉ xét bảng và tổ tiên. Định nghĩa gần nhất được phân giải trước khi lọc quyền. Nếu không được đọc, hệ thống không tự thay nó bằng định nghĩa cha. Đối tượng có cờ `descendant` hoặc `cross_table` được liệt kê riêng về mặt ngữ nghĩa, không cộng vào tổng số Business Rule áp dụng trực tiếp. Trường `view` nhận `order`, `calls` hoặc `conflicts`. Dùng `next_offset` để xem tiếp.
+
+Trong **Tài liệu riêng**, quản trị viên sở hữu tài liệu có thể chọn **Ánh xạ** rồi chọn nguồn ServiceNow đang hoạt động mà mình được đọc và nhập mã phê duyệt. Mở snapshot mới chứa cả hai nguồn. Cú pháp Markdown `[[incident.priority]]` dùng cùng cơ chế phân giải với `lake://mapped/field/incident.priority`. Tệp đã nhập trước khi nâng cấp cần được nhập lại để phân tích cú pháp mới. Trường hợp nhiều nguồn cùng khớp vẫn được báo mơ hồ.
 
 ### Dựng lại chỉ mục
 
-Thêm `--all` cuối lệnh dưới đây để xử lý mọi tài nguyên đang hoạt động theo lô 128 khi nâng cấp bộ phân tích. Chờ đồng bộ hoàn tất và dùng đúng revision hiện tại. Lệnh không tải dữ liệu từ PDI.
+Áp dụng migration 087–089 trước khi khởi động bản mới. Thêm `--all` cuối lệnh dưới đây để xử lý mọi tài nguyên đang hoạt động theo lô 128 khi nâng cấp bộ phân tích. Thêm `--force` để tính lại cả bản ghi đã dùng cùng phiên bản extractor. Chờ đồng bộ hoàn tất và dùng đúng revision hiện tại. Lệnh không tải dữ liệu từ PDI. Nếu thay đổi phạm vi đồng bộ, hãy duyệt lại cấu hình nguồn và đồng bộ các trường mới.
 
 Khi xuất bản `sys_script`, hệ thống phân tích thêm `filter_condition` để tạo cạnh đọc và `template` để tạo cạnh ghi. Với dot-walk, Graph chỉ gắn trường đầu tiên trên bảng nhận. Vế phải thông thường là giá trị, chỉ các toán tử so sánh trường được hỗ trợ mới tạo thêm cạnh đọc. Bộ phân tích không chạy JavaScript trong giá trị. Cú pháp chưa nhận diện, giá trị JavaScript và giới hạn phân tích được đánh dấu chẩn đoán. Các quyền trên `collection` và trường chứa biểu thức phải cùng được cấp. Cạnh lưu locator của mệnh đề và dùng cơ chế phân giải bảng cha, kiểm tra quyền như cạnh mã nguồn.
 
