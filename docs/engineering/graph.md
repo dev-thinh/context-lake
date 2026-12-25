@@ -16,9 +16,17 @@ Trong **Tài liệu riêng**, quản trị viên sở hữu tài liệu có th�
 
 ### Dựng lại chỉ mục
 
-[scripts/reindex-rules.ts](../../scripts/reindex-rules.ts) dùng host postgres, kho /private và chủ local/owner của Docker. Script chưa hỗ trợ socket PostgreSQL và danh tính ITSM của Native. Trên Native, kiểm tra riêng phiên bản chỉ mục và kế hoạch dựng lại trước khi nâng cấp.
+[scripts/reindex-rules.ts](../../scripts/reindex-rules.ts) mặc định dùng Docker. Với ITSM Core trên Native, chạy trong thư mục repo **bên trong devbox** khi PostgreSQL đang chạy. Thay `REVISION` bằng số phiên bản của nguồn từ `pnpm native:status`.
 
-Áp dụng migration 087–089 trước khi khởi động bản mới. Thêm `--all` cuối lệnh dưới đây để xử lý mọi tài nguyên đang hoạt động theo lô 128 khi nâng cấp bộ phân tích. Thêm `--force` để tính lại cả bản ghi đã dùng cùng phiên bản extractor. Chờ đồng bộ hoàn tất và dùng đúng revision hiện tại. Lệnh không tải dữ liệu từ PDI. Nếu thay đổi phạm vi đồng bộ, hãy duyệt lại cấu hình nguồn và đồng bộ các trường mới.
+```bash
+export PATH="$PWD/.itsm/runtime/usr/bin:$PATH"
+source_id=$(node -p "require('./.itsm/private/identity.json').source")
+node scripts/reindex-rules.ts "$source_id" REVISION --native --all
+```
+
+Cờ `--native` dùng socket PostgreSQL trong `.itsm/pg`, chủ sở hữu ITSM và kho object cục bộ. Khi chạy `--all`, số phiên bản hoạt động dùng extractor mới phải bằng số tài nguyên đã xử lý trước khi commit. Mở snapshot mới sau khi hoàn tất.
+
+Khởi động bản mới để áp dụng các migration đến 090 trước khi dựng lại chỉ mục. Thêm `--all` cuối lệnh dưới đây để xử lý mọi tài nguyên đang hoạt động theo lô 128 khi nâng cấp bộ phân tích. Thêm `--force` để tính lại cả bản ghi đã dùng cùng phiên bản extractor. Chờ đồng bộ hoàn tất và dùng đúng revision hiện tại. Lệnh không tải dữ liệu từ PDI. Nếu thay đổi phạm vi đồng bộ, hãy duyệt lại cấu hình nguồn và đồng bộ các trường mới.
 
 Khi xuất bản `sys_script`, hệ thống phân tích thêm `filter_condition` để tạo cạnh đọc và `template` để tạo cạnh ghi. Với dot-walk, Graph chỉ gắn trường đầu tiên trên bảng nhận. Vế phải thông thường là giá trị, chỉ các toán tử so sánh trường được hỗ trợ mới tạo thêm cạnh đọc. Bộ phân tích không chạy JavaScript trong giá trị. Cú pháp chưa nhận diện, giá trị JavaScript và giới hạn phân tích được đánh dấu chẩn đoán. Các quyền trên `collection` và trường chứa biểu thức phải cùng được cấp. Cạnh lưu locator của mệnh đề và dùng cơ chế phân giải bảng cha, kiểm tra quyền như cạnh mã nguồn.
 

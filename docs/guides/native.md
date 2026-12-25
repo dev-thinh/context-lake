@@ -18,7 +18,7 @@ Kiểm tra trên Windows bằng `curl.exe http://127.0.0.1:18787/ready`. Nếu m
 
 ## Khởi động trực tiếp trong devbox
 
-Tại lần kiểm tra chỉ đọc ngày 25/12/2026, DB Native của devbox đang ở 086 với 50 migration, 62 bảng và extension vector 1.0.0. Repo cùng thời điểm đã có 087–089. Mốc này chỉ phản ánh máy được kiểm tra.
+Sau khi cập nhật mã, chờ đồng bộ hoàn tất rồi chạy `pnpm native:stop` và `pnpm native`. Mở liên kết đăng nhập mới vì API tạo khóa phiên khi khởi động. Chạy riêng `pnpm native` khi API đang hoạt động sẽ dùng lại tiến trình cũ. Từ [migration 090](../../db/migrations/090_shared_graph.sql), Graph chung không yêu cầu xác minh PDI cá nhân. Khi đổi extractor, xem [cách dựng lại chỉ mục Native](../engineering/graph.md#dựng-lại-chỉ-mục).
 
 Khi nâng cấp, kiểm tra [phiên bản DB](../engineering/data-model.md) trước và sau khi khởi động lại. Lệnh status xác nhận dịch vụ đang chạy, chưa xác nhận đã áp mọi migration. [Các bước bàn giao](../engineering/README.md) nêu cách kiểm tra chỉ mục.
 
@@ -37,9 +37,9 @@ Dùng `pnpm native:stop` để dừng ứng dụng và PostgreSQL. Chờ job đa
 
 ## ServiceNow
 
-- Trên database mới, mở **Nguồn dữ liệu → Thêm kết nối** để cấu hình nguồn và duyệt phạm vi đọc. Quản lý nguồn, đồng bộ và xác minh cá nhân qua UI.
+- Trên database mới, mở **Nguồn dữ liệu → Thêm kết nối** để cấu hình nguồn và duyệt phạm vi đọc. Quản lý nguồn và đồng bộ qua UI. Chọn **Đồ thị** trên dòng nguồn đã xuất bản để mở trực tiếp.
 - Trên devbox đã có `.itsm/private/identity.json`, ứng dụng dùng lại chủ sở hữu, nguồn ITSM Core và các bộ lọc đã duyệt. Giữ nguyên thư mục `.itsm/` và file `.env` riêng của máy. Không đưa dữ liệu này vào Git.
-- Với nguồn ITSM Core có sẵn, `pnpm native:sync` yêu cầu Worker chạy đồng bộ delta qua API. Kiểm tra kết nối trên UI nếu xác minh kết nối đã hết hạn. Dùng `pnpm native:verify` khi cần xác minh PDI cho chức năng cá nhân. [Đọc graph chung](../engineering/security.md#đọc-chung-trong-tenant) qua Copilot từ migration 090 không yêu cầu bước này. Hai lệnh này dùng cấu hình PDI_DEV trong `.env`. Quyền đọc cá nhân tối đa 30 phút, độc lập với phiên web.
+- Với nguồn ITSM Core có sẵn, `pnpm native:sync` yêu cầu Worker chạy đồng bộ delta qua API. Kiểm tra kết nối trên UI nếu xác minh kết nối đã hết hạn. Dùng `pnpm native:verify` khi cần xác minh PDI cho chức năng cá nhân. [Đọc graph chung](../engineering/security.md#đọc-chung-trong-tenant) trên web và qua Copilot từ migration 090 không yêu cầu bước này. Hai lệnh này dùng cấu hình PDI_DEV trong `.env`. Quyền đọc cá nhân tối đa 30 phút, độc lập với phiên web.
 - Mặc định Worker xử lý hàng đợi và yêu cầu từ UI. Để bật lịch định kỳ, dừng rồi dùng `LAKE_NATIVE_SCHEDULE=1 pnpm native`. Docker vẫn dùng lịch mặc định. Tránh chạy CLI ITSM trực tiếp đồng thời với Worker.
 
 ## GitHub Copilot
