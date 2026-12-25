@@ -2,6 +2,9 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
+if [[ "$PWD" == "$HOME/work/context-lake" && ! -e /run/.containerenv ]] && command -v podman >/dev/null; then
+  exec bash scripts/native-host.sh "$@"
+fi
 runtime="$PWD/.itsm/runtime/usr"
 export PATH="$runtime/bin:$runtime/lib/postgresql/17/bin:$PATH"
 export LD_LIBRARY_PATH="$runtime/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -21,6 +24,12 @@ running() {
     grep -aqx 'scripts/local.ts' < <(tr '\0' '\n' <"/proc/$pid/cmdline") &&
     grep -aqx -- '--native' < <(tr '\0' '\n' <"/proc/$pid/cmdline")
 }
+proxy_running() {
+  [[ -s "$dir/proxy.pid" ]] || return 1
+  proxy_pid=$(cat "$dir/proxy.pid")
+  [[ "$proxy_pid" =~ ^[0-9]+$ && "$(readlink /proc/$proxy_pid/cwd)" == "$PWD" ]] &&
+    grep -aqx 'scripts/native-proxy.ts' < <(tr '\0' '\n' <"/proc/$proxy_pid/cmdline")
+}
 ready() {
   curl --noproxy '*' -fsS --max-time 3 "http://127.0.0.1:$1/ready" >/dev/null 2>&1
 }
@@ -30,6 +39,7 @@ case "${1:-start}" in
     ai_stop; exit ;;
   ai) ai_start; touch "$dir/ai.enabled" ;;
   stop)
+    if proxy_running; then kill -TERM "$proxy_pid"; fi
     ai_stop
     if running; then
       kill -TERM "$pid"
@@ -37,7 +47,7 @@ case "${1:-start}" in
       if running; then echo 'API still running' >&2; exit 1; fi
     fi
     if [[ -S "$dir/ui.sock" ]]; then unlink "$dir/ui.sock"; fi
-    for file in api.pid login-url; do
+    for file in proxy.pid api.pid login-url; do
       if [[ -f "$dir/$file" ]]; then unlink "$dir/$file"; fi
     done
     if [[ -f .itsm/pg/db/postmaster.pid ]]; then bash scripts/itsm-db.sh stop; fi
@@ -70,6 +80,20 @@ if ! running; then
 fi
 if ! running || ! ready "$api" || ! ready "$worker" || [[ ! -s "$dir/login-url" ]]; then
   echo "Check $dir/api.log" >&2; exit 1
+fi
+if [[ -n "${LAKE_NATIVE_PROXY:-}" && "${1:-start}" == login ]]; then
+  if ! proxy_running; then
+    nohup setsid node scripts/native-proxy.ts >"$dir/proxy.log" 2>&1 </dev/null 9>&- &
+    echo "$!" >"$dir/proxy.pid"
+    for i in {1..30}; do
+      sleep 0.1
+      proxy_running || break
+      ready "$LAKE_NATIVE_PROXY" && break
+    done
+  fi
+  if ! proxy_running || ! ready "$LAKE_NATIVE_PROXY"; then
+    echo "Check $dir/proxy.log" >&2; exit 1
+  fi
 fi
 case "${1:-start}" in
   start|ai) echo "Native ready. Run pnpm native:login to open the web UI." ;;
