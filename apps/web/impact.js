@@ -16,6 +16,17 @@ const labels = {
   script_include: 'Script Include',
   client_script: 'Client Script',
   data_policy: 'Data Policy',
+  data_policy_action: 'Data Policy Action',
+  choice: 'Lựa chọn',
+  notification: 'Thông báo',
+  event: 'Sự kiện',
+  script_action: 'Script Action',
+  escalation_rule: 'Escalation Rule',
+  view_rule: 'View Rule',
+  scheduled_job: 'Scheduled Job',
+  acl: 'ACL',
+  ui_action: 'UI Action',
+  assignment_rule: 'Assignment Rule',
   dictionary_override: 'Ghi đè từ điển',
 }
 const reasons = {
@@ -69,9 +80,7 @@ export async function impactPanel(host, { key, table, alive, post, openNode, ctx
         (a, b) =>
           rank(a) - rank(b) || Number(a.values.order ?? Infinity) - Number(b.values.order ?? Infinity),
       )
-      list.append(
-        message('Sắp theo pha và Order trong trang này. Các rule trùng Order chưa có thứ tự xác định.'),
-      )
+      list.append(message('Sắp theo pha và Order. Các rule trùng Order chưa có thứ tự xác định.'))
     }
     if (key === 'fields' && !picked.size) {
       list.append(
@@ -112,7 +121,11 @@ export async function impactPanel(host, { key, table, alive, post, openNode, ctx
             row(
               el('b', '', change.name),
               el('span', '', field.key),
-              el('span', '', field.before + ' → ' + field.after),
+              el(
+                'span',
+                '',
+                field.changed ? 'Đã thay đổi' : (field.before ?? '—') + ' → ' + (field.after ?? '—'),
+              ),
             ),
           )
         }
@@ -143,7 +156,8 @@ export async function impactPanel(host, { key, table, alive, post, openNode, ctx
       for (const c of data.cycles)
         list.append(
           row(
-            el('b', '', 'Vòng phụ thuộc'),
+            el('b', '', 'Vòng phụ thuộc tiềm năng'),
+            ...(c.ids ?? []).map(show),
             el('span', '', c.members.join(' · ')),
             message('Chưa chứng minh đệ quy khi chạy.'),
           ),
@@ -155,7 +169,12 @@ export async function impactPanel(host, { key, table, alive, post, openNode, ctx
         list.append(
           row(
             show(link.from),
-            el('b', '', link.relation === 'calls' ? 'Gọi →' : 'Thuộc chính sách →'),
+            el(
+              'b',
+              '',
+              { calls: 'Gọi →', emits: 'Phát →', configured_handler: 'Cấu hình xử lý →' }[link.relation] ??
+                'Thuộc chính sách →',
+            ),
             show(link.to),
           ),
         )
@@ -166,6 +185,7 @@ export async function impactPanel(host, { key, table, alive, post, openNode, ctx
               object(o),
               el('b', '', effect.split('/')[0] === 'emits' ? 'Phát sự kiện' : 'Thao tác'),
               el('code', '', effect.split('/')[1]),
+              message(/^(current|previous|table:)/.test(effect.split('/')[2]) ? effect.split('/')[2] : ''),
             ),
           )
       if (!list.childElementCount) list.append(message('Chưa có lời gọi được xác minh trong phần đã tải.'))
@@ -199,7 +219,19 @@ export async function impactPanel(host, { key, table, alive, post, openNode, ctx
           )
         list.append(
           row(
-            box('', object(o), message((labels[o.kind] ?? o.kind) + ' · ' + (o.table ?? table.name))),
+            box(
+              '',
+              object(o),
+              message(
+                (labels[o.kind] ?? o.kind) +
+                  ' · ' +
+                  (o.cross_table
+                    ? 'Truy cập xuyên bảng'
+                    : o.descendant
+                      ? 'Bảng con ' + o.table
+                      : (o.table ?? table.name)),
+              ),
+            ),
             box('', el('b', '', [ops.when, ops.order].filter(Boolean).join(' · ') || '—'), message(state)),
             refs,
           ),
@@ -217,6 +249,7 @@ export async function impactPanel(host, { key, table, alive, post, openNode, ctx
         source_id,
         fields: [...picked],
         depth: 4,
+        ...(['order', 'calls', 'conflicts'].includes(key) ? { view: key } : {}),
         detail: key === 'quality' ? 'audit' : 'summary',
         operation: operation.value,
         offset,
@@ -288,7 +321,7 @@ export async function impactPanel(host, { key, table, alive, post, openNode, ctx
           'budget:compact_graph': 'Đã lược bớt quan hệ. Hãy chọn ít trường hơn.',
           'pairs:limit': 'Chỉ hiện tối đa 20 cặp cần kiểm tra.',
         }
-        summary.append(el('small', 'board-warning', data.reasons.map(r=>explain[r]??r).join(' · ')))
+        summary.append(el('small', 'board-warning', data.reasons.map((r) => explain[r] ?? r).join(' · ')))
       }
       list.replaceChildren()
       draw(data)
@@ -338,7 +371,12 @@ export async function impactPanel(host, { key, table, alive, post, openNode, ctx
       }
       return load()
     }
-    query.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); exact() } }
+    query.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        exact()
+      }
+    }
     bar.append(
       query,
       btn('Xem trường', 'search', exact),

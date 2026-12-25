@@ -1,6 +1,6 @@
 import { fieldIntent } from '../../src/context/intent.js'
 export { fieldIntent }
-import { renderer, visibleGraph } from './graph-renderer.js'
+import { edgeStyle, renderer, visibleGraph } from './graph-renderer.js'
 import { el, box, icon, btn, field, dialog, select, input, svg, run, artwork } from './ui.js'
 
 const kinds = {
@@ -17,6 +17,14 @@ const kinds = {
   dictionary_override: ['Dictionary Override', 'list', '#285ad1'],
   ui_policy_action: ['UI Policy Action', 'activity', '#087b88'],
   assignment_rule: ['Assignment Rule', 'workflow', '#b34f13'],
+  choice: ['Lựa chọn', 'list', '#285ad1'],
+  data_policy: ['Data Policy', 'shield-check', '#00748d'],
+  data_policy_action: ['Data Policy Action', 'activity', '#087b88'],
+  event: ['Sự kiện', 'activity', '#7543c2'],
+  script_action: ['Script Action', 'activity', '#7543c2'],
+  notification: ['Thông báo', 'activity', '#7543c2'],
+  escalation_rule: ['Escalation Rule', 'workflow', '#b34f13'],
+  view_rule: ['View Rule', 'layout-grid', '#00748d'],
   scheduled_job: ['Scheduled Job', 'activity', '#7543c2'],
 }
 function kindInfo(kind) {
@@ -238,11 +246,12 @@ export async function explorer(root, ctx, view) {
   hops.setAttribute('aria-label', 'Số bước mở rộng')
   const directions = select(
     [
+      ['auto', 'Tự động · Tác động đi vào'],
       ['both', 'Hai chiều'],
       ['out', 'Đi ra'],
       ['in', 'Đi vào'],
     ],
-    'both',
+    'auto',
     'Hướng',
   )
   const filter = input('Loại cạnh', view?.relations?.join(','))
@@ -253,7 +262,7 @@ export async function explorer(root, ctx, view) {
       .map((v) => v.trim())
       .filter(Boolean)
   const options = () => ({
-    direction: directions.value,
+    direction: directions.value === 'auto' ? 'both' : directions.value,
     ...(relations().length ? { relations: relations() } : {}),
   })
   const expansion = (id) => ({ root_ids: [id], depth: Number(hops.value), ...options() })
@@ -740,6 +749,8 @@ export async function explorer(root, ctx, view) {
   const label = (id) => model.nodes.get(id)?.name || id
   const name = (n) => n.name + ' · ' + source(n.source_id) + ' · ' + n.kind
   const moves = new Map()
+  // Keep annotations out of shared graph history, path proofs and saved layouts.
+  const privateLinks = new Map()
   function draw() {
     projection = undefined
     moves.clear()
@@ -747,6 +758,9 @@ export async function explorer(root, ctx, view) {
     chat.sync()
     visible = visibleGraph(model, filters)
     const { nodes, edges } = visible
+    if (!filters.relation || filters.relation === 'my_link')
+      for (const [key, link] of privateLinks)
+        if (nodes.has(link.from_id) && nodes.has(link.to_id)) edges.set(key, link)
     syncSelection()
     large = !list && (nodes.size > 100 || edges.size > 200)
     if (!large) layer?.hide()
@@ -757,7 +771,7 @@ export async function explorer(root, ctx, view) {
     mode.replaceChildren(icon(list ? 'network' : 'list'), list ? 'Đồ thị' : 'Danh sách')
     mode.title = mode.textContent
     count.textContent = nodes.size + ' nút · ' + edges.size + ' cạnh'
-    if (nodes.size !== model.nodes.size || edges.size !== model.edges.size) count.textContent += ' · Đã lọc'
+    if (nodes.size !== model.nodes.size || edges.size < model.edges.size) count.textContent += ' · Đã lọc'
     count.hidden = !model.nodes.size
     navigator.hidden = list || nodes.size < 2
     map.hidden = nodes.size <= 11
@@ -829,8 +843,10 @@ export async function explorer(root, ctx, view) {
       const lane = lanes.get(e.id)
       const a = nodes.get(e.from_id),
         b = nodes.get(e.to_id)
+      const [stroke, dash] = edgeStyle(e.relation, a.active === false || b.active === false)
       const line = svg('path', {
-        stroke: '#889ebc',
+        stroke,
+        'stroke-dasharray': dash ? dash + ' 4' : 'none',
         'stroke-width': 1.6,
         fill: 'none',
         'marker-end': 'url(#arrow)',
@@ -891,6 +907,7 @@ export async function explorer(root, ctx, view) {
         'vertex' + (n.id === selected ? ' chosen' : ''),
       )
       const [type, glyph, color] = kindInfo(n.kind)
+      if (n.active === false) Object.assign(button.style, { opacity: '0.65', borderStyle: 'dashed' })
       button.classList.toggle('marked', marked.has(n.id))
       button.classList.toggle('pinned', !!n.pinned)
       if (highlighted.has(n.id)) button.classList.add('route')
@@ -899,7 +916,7 @@ export async function explorer(root, ctx, view) {
       button.onmouseleave = button.onblur = () => mark(n.id, false)
       button.replaceChildren(
         box('symbol', icon(glyph)),
-        box('caption', el('small', '', type), el('b', '', n.name)),
+        box('caption', el('small', '', type + (n.active === false ? ' · Đã tắt' : '')), el('b', '', n.name)),
       )
       const move = () => Object.assign(button.style, { left: n.x + 'px', top: n.y + 'px' })
       move()
@@ -930,7 +947,7 @@ export async function explorer(root, ctx, view) {
         e.target.style.cursor = hit ? 'pointer' : 'grab'
         e.target.title = hit
           ? hit.edge
-            ? model.edges.get(hit.id).relation
+            ? visible.edges.get(hit.id).relation
             : name(model.nodes.get(hit.id))
           : ''
       }
@@ -1269,6 +1286,8 @@ export async function explorer(root, ctx, view) {
       for (const [n, label] of [[total, 'nút'], [groups.length, 'nguồn'], [new Set(groups.flatMap(g => g.kinds)).size, 'loại đối tượng']])
         stats.append(box('board-stat', el('b', '', number(n)), label))
       content.replaceChildren(stats)
+      if (groups.some(g => !g.totals))
+        content.append(btn('Tải thống kê quan hệ', 'network', loadStats, 'bare'))
       if (warning(data)) content.append(el('small', '', warning(data)))
       if (blocked.length) content.append(btn('Xác minh quyền đọc · ' + blocked.length + ' nguồn', 'lock', () => navigate('sources'), 'bare'))
       for (const group of groups) {
@@ -1380,15 +1399,17 @@ export async function explorer(root, ctx, view) {
         await showTable({ ...matches[0], kind: 'table' })
       } else content.prepend(el('p', 'board-warning', 'Không xác định được bảng ' + initialTable + ' trong phạm vi hiện tại.'))
     }
-    const start = serial
-    try {
-      const rich = await post('overview', { group_relations: true })
-      if (!live()) return
-      const bySource = new Map(rich.items.map(g => [g.source_id, g]))
-      groups = groups.map(g => bySource.get(g.source_id) ?? g)
-      if (start === serial && !initialTable) catalog()
-    } catch {
-      if (active(start)) content.append(el('small', 'muted', 'Chưa tải được thống kê quan hệ. Bạn vẫn có thể chọn bảng hoặc loại đối tượng.'))
+    async function loadStats() {
+      const start = serial
+      try {
+        const rich = await post('overview', { group_relations: true })
+        if (!active(start)) return
+        const bySource = new Map(rich.items.map(g => [g.source_id, g]))
+        groups = groups.map(g => bySource.get(g.source_id) ?? g)
+        catalog()
+      } catch {
+        if (active(start)) content.append(el('small', 'muted', 'Chưa tải được thống kê quan hệ.'))
+      }
     }
   }
   async function find(pages = [], original = search.value.trim()) {
@@ -1469,6 +1490,7 @@ export async function explorer(root, ctx, view) {
     const fresh = model.nodes.size === 1
     const additions = data.nodes.filter((n) => !model.nodes.has(n.id))
     mergeGraph(model, data, anchor)
+    for (const link of data.personal_edges ?? []) privateLinks.set(link.id, link)
     if (anchor && fresh && model.nodes.size <= 7) arrange(model, anchor)
     more = data.next_cursor ? () => graph(path, body, anchor, data.next_cursor) : null
     const count = (page?.count || 0) + data.edges.length
@@ -1522,6 +1544,7 @@ export async function explorer(root, ctx, view) {
     return graph('graph/path', { from_id: from, to_id: id, max_hops: 6, ...options() }, from)
   }
   async function inspect(id, edge = false, known, citation = false) {
+    if (edge && privateLinks.has(id)) return inspect(privateLinks.get(id).from_id)
     if (!dashboard.hidden) canvasMode()
     if (pathStart && !edge) return path(id)
     const seq = ++inspection
@@ -1630,7 +1653,7 @@ export async function explorer(root, ctx, view) {
           btn('Mở rộng', 'git-fork', () => graph('graph/expand', expansion(id), id), 'primary expand'),
           change,
           btn('Tác động', 'activity', () =>
-            graph('impact', { resource_id: id, change_type: change.value, depth: 3, ...options() }, id),
+            graph('impact', { resource_id: id, change_type: change.value, depth: 3, ...options(), direction: directions.value === 'auto' ? 'in' : directions.value }, id),
           ),
         ),
         box(
@@ -1662,7 +1685,7 @@ export async function explorer(root, ctx, view) {
           '',
           (['declaration', 'markdown', 'structure', 'contains', 'manifest', 'explicit'].includes(item.method)
             ? 'Trực tiếp'
-            : 'Suy luận') +
+            : item.method === 'ast' ? 'Phân tích tĩnh' : 'Suy luận') +
             ' · ' +
             item.method +
             ' · ' +
@@ -1769,6 +1792,14 @@ export async function explorer(root, ctx, view) {
         const overlay = await post('contexts/compose', { resource_id: id })
         const all = overlay.annotations
         if (seq !== inspection) return
+        for (const [key, link] of privateLinks)
+          if (link.from_id === id || link.to_id === id) privateLinks.delete(key)
+        for (const a of all) {
+          if (a.kind !== 'my_link' || ![a.from_id,a.to_id].includes(id)) continue
+          const key = 'personal/' + a.annotation_id
+          privateLinks.set(key, {id:key, from_id:a.from_id, to_id:a.to_id, relation:'my_link', private:true})
+        }
+        draw()
         const text = Object.assign(el('textarea'), { placeholder: 'Thêm ghi chú riêng', maxLength: 2000 })
         const add = async (kind, extra = {}) => {
           await api('/annotations', {
@@ -1835,6 +1866,8 @@ export async function explorer(root, ctx, view) {
             box(
               'line entry',
               a.text || (a.to_id ? label(a.from_id) + ' → ' + label(a.to_id) : 'Đã đánh dấu'),
+              a.kind === 'my_link' && btn('Mở đầu kia', 'arrow-up-right',
+                () => inspect(a.from_id === id ? a.to_id : a.from_id), 'bare'),
               a.text && btn('Sửa', 'square-pen', () => action(true), 'bare', true),
               btn('Xóa', 'trash-2', () => action(false), 'bare', true),
             ),

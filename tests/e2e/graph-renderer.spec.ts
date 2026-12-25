@@ -37,6 +37,7 @@ for (const fallback of [false, true])
         })
       </script>`,
         })
+      if (path === '/src/context/intent.js') return route.fulfill({ path: resolve('src/context/intent.js') })
       if (['/graph.js','/impact.js', '/graph-renderer.js', '/main.css', '/ui.js'].includes(path))
         return route.fulfill({ path: resolve('apps/web', path.slice(1)) })
       return route.fulfill({ status: 404 })

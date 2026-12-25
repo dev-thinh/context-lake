@@ -83,6 +83,19 @@ function fallback(ctx, lines, points) {
   }
 }
 
+const styles = new Map([
+  ['reads', ['#527cb0', 6]],
+  ['writes', ['#ae503a', 0]],
+  ['calls', ['#7754ae', 10]],
+  ['extends', ['#377a71', 0]],
+  ['governs', ['#ae4164', 3]],
+  ['controls', ['#007d90', 4]],
+  ['my_link', ['#99651d', 3]],
+])
+export function edgeStyle(relation, disabled) {
+  return disabled ? ['#abb3c1', 4] : (styles.get(relation) ?? ['#889ebc', 0])
+}
+
 export function visibleGraph(model, { hidden, kind, source, relation }) {
   const nodes = new Map(),
     edges = new Map()
@@ -126,9 +139,11 @@ export function renderer(stage, kindInfo, refresh) {
         y = event.clientY - rect.top
       const hit = hits.findLast((h) => Math.abs(h.x - x) <= h.w && Math.abs(h.y - y) <= h.h)
       if (hit) return hit
-      let closest, distance = 16
+      let closest,
+        distance = 16
       for (const { p, q, id } of segments) {
-        const dx = q.x - p.x, dy = q.y - p.y
+        const dx = q.x - p.x,
+          dy = q.y - p.y
         const t = Math.max(0, Math.min(1, ((x - p.x) * dx + (y - p.y) * dy) / (dx * dx + dy * dy || 1)))
         const d = (x - p.x - t * dx) ** 2 + (y - p.y - t * dy) ** 2
         if (d < distance) {
@@ -189,10 +204,25 @@ export function renderer(stage, kindInfo, refresh) {
         )
           continue
         const lit = route?.has(id) || (!route && (active.has(from_id) || active.has(to_id)))
-        const rgb = lit ? [0.12, 0.33, 0.76] : [0.72, 0.78, 0.86]
+        const [stroke, dash] = edgeStyle(
+          relation,
+          nodes.get(from_id).active === false || nodes.get(to_id).active === false,
+        )
+        const color = parseInt(stroke.slice(1), 16)
+        const rgb = lit
+          ? [0.12, 0.33, 0.76]
+          : [(color >> 16) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255]
         const line = (p, q) => {
-          lines.push(p.x, p.y, 1, ...rgb, q.x, q.y, 1, ...rgb)
           segments.push({ p, q, id })
+          const dx = q.x - p.x,
+            dy = q.y - p.y
+          // Bound the vertex budget for edges spanning a zoomed viewport.
+          const count = dash && z >= 0.35 ? Math.min(32, Math.ceil(Math.hypot(dx, dy) / (dash + 4))) : 1
+          for (let i = 0; i < count; i++) {
+            const t = i / count,
+              u = count === 1 ? 1 : (i + dash / (dash + 4)) / count
+            lines.push(p.x + dx * t, p.y + dy * t, 1, ...rgb, p.x + dx * u, p.y + dy * u, 1, ...rgb)
+          }
         }
         const angle = Math.atan2(b.y - a.y, b.x - a.x)
         const shift = from_id < to_id ? offset : -offset
@@ -235,7 +265,7 @@ export function renderer(stage, kindInfo, refresh) {
         const { x, y } = locations.get(n.id)
         if (!inside(x, y, 12, 12)) continue
         const [type, , color] = kindInfo(n.kind)
-        const rgb = parseInt(color.slice(1), 16)
+        const rgb = n.active === false ? 0xabb3c1 : parseInt(color.slice(1), 16)
         const lit = active.has(n.id)
         if (lit || n.pinned)
           points.push(x, y, radius * 2 + 7, 0.05, 0.12, 0.25, x, y, radius * 2 + 4, 1, 1, 1)
@@ -246,7 +276,7 @@ export function renderer(stage, kindInfo, refresh) {
             x,
             y: y + radius + 15,
             id: n.id,
-            text: (n.pinned ? '◆ ' : '') + n.name,
+            text: (n.pinned ? '◆ ' : '') + n.name + (n.active === false ? ' · Đã tắt' : ''),
             type: z >= 0.9 ? type : null,
             priority: lit ? 5 : n.pinned ? 4 : 3,
             color,
