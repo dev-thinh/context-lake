@@ -57,6 +57,7 @@ export const profiles = [
     'collection',
     'name collection active when order action_insert action_update action_delete action_query filter_condition condition script advanced template abort_action',
   ),
+  plan('sys_choice', 'name', 'name element value label language sequence inactive dependent_value'),
   plan('sys_script_client', 'table', 'name table type field active applies_extended order condition script'),
   plan(
     'sys_ui_action',

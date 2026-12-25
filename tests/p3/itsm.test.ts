@@ -7,7 +7,9 @@ import vm from 'node:vm'
 it('keeps ITSM metadata scoped to core tables, field ACLs and referenced code', () => {
   const selected = withIncludes(['IncidentUtils', 'x_app.Helper'])
   const profile = (name: string) => selected.find((p) => p.partition === name)!
-  expect(new Set(selected.map((p) => p.partition)).size).toBe(17)
+  expect(new Set(selected.map((p) => p.partition)).size).toBe(18)
+  expect(profile('sys_choice').matches({ name: 'task' })).toBe(true)
+  expect(profile('sys_choice').matches({ name: 'other' })).toBe(false)
   expect(selected.some((p) => core.includes(p.partition))).toBe(false)
   expect(profile('sys_script').fields).toEqual(
     expect.arrayContaining(['filter_condition', 'condition', 'script']),
