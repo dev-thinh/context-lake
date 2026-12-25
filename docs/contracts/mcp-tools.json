@@ -105,6 +105,8 @@
                   "minLength": 1,
                   "maxLength": 160
                 },
+                "validity": {"type":"object","additionalProperties":false,"required":["status"],"properties":{"status":{"type":"string","enum":["current","expired","future","draft","undated"]},"from":{"type":"string","format":"date"},"until":{"type":"string","format":"date","description":"Exclusive end date"}}},
+                "active": {"type":["boolean","null"]},
                 "kind": {
                   "type": "string",
                   "minLength": 1,
@@ -426,6 +428,8 @@
               "properties": {
                 "id": {"type":"string","minLength":1,"maxLength":160},
                 "source_id": {"type":"string","minLength":1,"maxLength":160},
+                "validity": {"type":"object","additionalProperties":false,"required":["status"],"properties":{"status":{"type":"string","enum":["current","expired","future","draft","undated"]},"from":{"type":"string","format":"date"},"until":{"type":"string","format":"date","description":"Exclusive end date"}}},
+                "active": {"type":["boolean","null"]},
                 "kind": {"type":"string","minLength":1,"maxLength":160},
                 "name": {"type":"string","minLength":1},
                 "version": {"type":"string","minLength":1,"maxLength":160},
@@ -509,6 +513,8 @@
               "properties": {
                 "id": {"type":"string","minLength":1,"maxLength":160},
                 "source_id": {"type":"string","minLength":1,"maxLength":160},
+                "validity": {"type":"object","additionalProperties":false,"required":["status"],"properties":{"status":{"type":"string","enum":["current","expired","future","draft","undated"]},"from":{"type":"string","format":"date"},"until":{"type":"string","format":"date","description":"Exclusive end date"}}},
+                "active": {"type":["boolean","null"]},
                 "kind": {"type":"string","minLength":1,"maxLength":160},
                 "name": {"type":"string","minLength":1},
                 "version": {"type":"string","minLength":1,"maxLength":160},
@@ -576,6 +582,7 @@
             "minItems": 0,
             "maxItems": 200
           },
+          "personal_edges":{"type":"array","maxItems":100,"items":{"type":"object","additionalProperties":false,"required":["id","from_id","to_id","private","relation"],"properties":{"id":{"type":"string"},"from_id":{"type":"string"},"to_id":{"type":"string"},"private":{"const":true},"relation":{"const":"my_link"}}}},
           "assessment": {"type":"object","additionalProperties":false,"properties":{"scope":{"const":"visible"},"risk":{"const":"unknown"},"confidence":{"const":"unknown"},"conclusion":{"enum":["VISIBLE_ONLY","REVIEW_REQUIRED","CHECK_WRITE"]},"message":{"type":"string","minLength":1}},"required":["scope","risk","confidence","conclusion","message"]},
           "path": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":7}
         },
@@ -634,6 +641,8 @@
               "properties": {
                 "id": {"type":"string","minLength":1,"maxLength":160},
                 "source_id": {"type":"string","minLength":1,"maxLength":160},
+                "validity": {"type":"object","additionalProperties":false,"required":["status"],"properties":{"status":{"type":"string","enum":["current","expired","future","draft","undated"]},"from":{"type":"string","format":"date"},"until":{"type":"string","format":"date","description":"Exclusive end date"}}},
+                "active": {"type":["boolean","null"]},
                 "kind": {"type":"string","minLength":1,"maxLength":160},
                 "name": {"type":"string","minLength":1},
                 "version": {"type":"string","minLength":1,"maxLength":160},
@@ -701,6 +710,7 @@
             "minItems": 0,
             "maxItems": 200
           },
+          "personal_edges":{"type":"array","maxItems":100,"items":{"type":"object","additionalProperties":false,"required":["id","from_id","to_id","private","relation"],"properties":{"id":{"type":"string"},"from_id":{"type":"string"},"to_id":{"type":"string"},"private":{"const":true},"relation":{"const":"my_link"}}}},
           "assessment": {"type":"object","additionalProperties":false,"properties":{"scope":{"const":"visible"},"risk":{"const":"unknown"},"confidence":{"const":"unknown"},"conclusion":{"enum":["VISIBLE_ONLY","REVIEW_REQUIRED","CHECK_WRITE"]},"message":{"type":"string","minLength":1}},"required":["scope","risk","confidence","conclusion","message"]},
           "path": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":0,"maxItems":7}
         },

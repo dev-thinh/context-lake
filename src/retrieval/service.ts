@@ -30,6 +30,45 @@ export function fittingPrefix(size: number, fits: (length: number) => boolean) {
   }
   return low
 }
+export function proofRow(
+  rows: Row[],
+  owner: Node,
+  p: Pick<Edge['evidence'][number], 'version' | 'locator'>,
+  method: string,
+) {
+  if (owner.version !== p.version) return
+  const available = rows.filter(
+    ({ citation: c }) => c.source === owner.source && c.version === p.version && c.resource === owner.id,
+  )
+  const field = p.locator.split('#')[1]?.split('@')[0]
+  const range = /@(\d+)-(\d+)$/.exec(p.locator)
+  const line = method === 'markdown' && /#L(\d+):(\d+)$/.exec(p.locator)
+  let row = available.find(({ citation: c }) => c.locator === p.locator)
+  if (!row && line) {
+    const body = available
+      .filter((r) => r.citation.field === 'body')
+      .sort((a, b) => a.citation.start - b.citation.start)
+    const start = /#L(\d+)-L\d+/.exec(body[0]?.citation.locator ?? '')
+    let text = ''
+    for (const chunk of body) {
+      if (chunk.citation.start > text.length) break
+      text += chunk.body.slice(text.length - chunk.citation.start)
+    }
+    const lines = text.split('\n')
+    const index = Number(line[1]) - Number(start?.[1])
+    if (lines[index] !== undefined) {
+      const pos = lines.slice(0, index).reduce((sum, s) => sum + s.length + 1, 0) + Number(line[2]) - 1
+      row = body.find((r) => r.citation.start <= pos && pos < r.citation.end)
+    }
+  } else if (!row) {
+    row = available.find(
+      ({ citation: c }) =>
+        field === c.field &&
+        (range ? c.start <= Number(range[1]) && c.end >= Number(range[2]) : c.start === 0),
+    )
+  }
+  return row
+}
 function snippet(row?: Row) {
   if (!row) return {}
   return { locator: row.citation.locator, observed_at: row.citation.observedAt, excerpt: row.body }
@@ -42,6 +81,7 @@ function render(n: Node, rows: Row[] = [], match?: string) {
     id: n.id,
     source_id: n.source,
     kind: n.kind,
+    active: n.active ?? null,
     name: n.label || n.kind,
     version: n.version,
     ...(n.observedAt ? { observed_at: n.observedAt } : {}),
@@ -71,8 +111,13 @@ export async function query(
   const { snapshot_id, warnings, sources } = snapshot
   if (path === '/evidence') return evidence(db, snapshot, body as Parameters<typeof evidence>[2])
   if (path === '/graph/rules') return tableRules(db, snapshot, body)
-  if (path === '/graph/analyze') return analyzeTable(db,snapshot,body,body.compare_snapshot_id ?
-    await loadSnapshot(db,actor,String(body.compare_snapshot_id)):undefined)
+  if (path === '/graph/analyze')
+    return analyzeTable(
+      db,
+      snapshot,
+      body,
+      body.compare_snapshot_id ? await loadSnapshot(db, actor, String(body.compare_snapshot_id)) : undefined,
+    )
   if (path === '/contexts/compose') {
     const budget = Number(body.max_tokens ?? 2000)
     const shared = (await query(db, actor, '/inspect', {
@@ -87,21 +132,30 @@ export async function query(
   const direct = path === '/graph/expand' && Number(body.depth ?? 1) === 1
   const skip = direct && after ? Number(after) : 0
   if (!Number.isSafeInteger(skip) || skip < 0) throw Error('INVALID_REQUEST')
-  const listing = path === '/search' && body.mode === 'list' && !body.query &&
+  const listing =
+    path === '/search' &&
+    body.mode === 'list' &&
+    !body.query &&
     !(body.filters as { tags?: string[] })?.tags?.length
-  const graph = path === '/overview' || path === '/search'
-    ? parseGraph([])
-    : direct || (path === '/inspect' && body.edge_ids && body.endpoints)
-    ? await neighborhood(db, snapshot, body, skip)
-    : path !== '/inspect' ? await reachable(db, snapshot, path, body)
-    : parseGraph((await db.query<GraphRow>(
-        path === '/inspect' && !body.edge_ids
-          ? "select item from lake.context_lookup($1,$2,$3)"
-          : 'select item from lake.context_graph($1,$2) limit 20001',
-        path === '/inspect' && !body.edge_ids
-          ? [snapshot.workspace_id, JSON.stringify(sources), body.resource_ids]
-          : [snapshot.workspace_id, JSON.stringify(sources)],
-      )).rows)
+  const graph =
+    path === '/overview' || path === '/search'
+      ? parseGraph([])
+      : direct || (path === '/inspect' && body.edge_ids && body.endpoints)
+        ? await neighborhood(db, snapshot, body, skip)
+        : path !== '/inspect'
+          ? await reachable(db, snapshot, path, body)
+          : parseGraph(
+              (
+                await db.query<GraphRow>(
+                  path === '/inspect' && !body.edge_ids
+                    ? 'select item from lake.context_lookup($1,$2,$3)'
+                    : 'select item from lake.context_graph($1,$2) limit 20001',
+                  path === '/inspect' && !body.edge_ids
+                    ? [snapshot.workspace_id, JSON.stringify(sources), body.resource_ids]
+                    : [snapshot.workspace_id, JSON.stringify(sources)],
+                )
+              ).rows,
+            )
   const nodes = new Map(graph.nodes.map((n) => [n.id, n]))
   function get(id: string) {
     const n = nodes.get(id)
@@ -148,9 +202,15 @@ export async function query(
     for (const { source_id, coverage } of sources) {
       if (filter && !filter.includes(source_id)) continue
       const selected = counts.get(source_id)
-      const item = { source_id, coverage, kinds: selected?.kinds ?? [], count: selected?.count ?? 0,
+      const item = {
+        source_id,
+        coverage,
+        kinds: selected?.kinds ?? [],
+        count: selected?.count ?? 0,
         ...(selected && 'totals' in selected && 'links' in selected
-          ? { totals: selected.totals, links: selected.links } : {}) }
+          ? { totals: selected.totals, links: selected.links }
+          : {}),
+      }
       if (!fits({ ...info('token_limit'), items: [...items, item] }))
         return finish({ ...info('token_limit'), items })
       items.push(item)
@@ -159,27 +219,44 @@ export async function query(
   }
   if (path === '/search') {
     const { hits, limited }: { hits: import('./pinned.ts').Hit[]; limited: boolean } = listing
-      ? { hits: (await listPage(db, snapshot, body, after)).map(node => ({ node, match: 'list' })), limited: false }
+      ? {
+          hits: (await listPage(db, snapshot, body, after)).map((node) => ({ node, match: 'list' })),
+          limited: false,
+        }
       : await search(db, snapshot, body)
     const key = body.mode === 'ranked' ? rankingKey(hits, limited) : ''
     if (after && !after.startsWith(key)) throw Error('SNAPSHOT_INVALIDATED')
-    const start = listing ? 0 : offset(hits.map((h) => h.node.id), after?.slice(key.length))
+    const start = listing
+      ? 0
+      : offset(
+          hits.map((h) => h.node.id),
+          after?.slice(key.length),
+        )
     const page = hits.slice(start, start + Number(body.limit ?? 20))
-    const rows = body.metadata_only ? new Map<string, Row[]>() : await excerpts(
-      db,
-      snapshot,
-      page.filter((h) => !h.row).map((h) => h.node.id),
-    )
-    const items = page.map(hit => {
-      const row = body.metadata_only ? undefined : hit.row ?? rows.get(hit.node.id)?.[0]
-      return { ...render(hit.node, row ? [row] : [], hit.match), ...(hit.validity && { validity: hit.validity }) }
+    const rows = body.metadata_only
+      ? new Map<string, Row[]>()
+      : await excerpts(
+          db,
+          snapshot,
+          page.filter((h) => !h.row).map((h) => h.node.id),
+        )
+    const items = page.map((hit) => {
+      const row = body.metadata_only ? undefined : (hit.row ?? rows.get(hit.node.id)?.[0])
+      return {
+        ...render(hit.node, row ? [row] : [], hit.match),
+        ...(hit.validity && { validity: hit.validity }),
+      }
     })
     function result(length: number) {
       const more = start + length < hits.length
-      const reason = length < items.length ? 'token_limit' : more ? 'node_limit' : limited ? 'visit_limit' : 'complete'
-      return { ...info(reason, more && length ? sign(key + items[length - 1].id) : null), items: items.slice(0, length) }
+      const reason =
+        length < items.length ? 'token_limit' : more ? 'node_limit' : limited ? 'visit_limit' : 'complete'
+      return {
+        ...info(reason, more && length ? sign(key + items[length - 1].id) : null),
+        items: items.slice(0, length),
+      }
     }
-    return finish(result(fittingPrefix(items.length, n => fits(result(n)))))
+    return finish(result(fittingPrefix(items.length, (n) => fits(result(n)))))
   }
   const inspect = path === '/inspect'
   const isPath = path === '/graph/path'
@@ -196,15 +273,17 @@ export async function query(
   const walk = direct
     ? { ids: roots, edges: graph.edges, reason: 'depth' in graph && graph.depth ? 'depth' : 'complete' }
     : inspect
-    ? { ids: roots, edges: graph.edges.filter((e) => edgeIds?.includes(e.id)), reason: 'complete' }
-    : traverse(graph, path, body, isPath ? roots.slice(0, 1) : roots)
+      ? { ids: roots, edges: graph.edges.filter((e) => edgeIds?.includes(e.id)), reason: 'complete' }
+      : traverse(graph, path, body, isPath ? roots.slice(0, 1) : roots)
   if (edgeIds && walk.edges.length !== new Set(edgeIds).size) throw Error('NOT_FOUND')
   if (!inspect && graph.gaps.length && walk.reason === 'complete' && !(isPath && walk.ids.length))
     walk.reason = 'partial_coverage'
-  const start = direct ? 0 : offset(
-    walk.edges.map((e) => e.id),
-    after,
-  )
+  const start = direct
+    ? 0
+    : offset(
+        walk.edges.map((e) => e.id),
+        after,
+      )
   const selected = new Map<string, ReturnType<typeof render>>()
   const limitNodes = Number(body.limit_nodes ?? 100)
   const limitEdges = Number(body.limit_edges ?? 200)
@@ -224,13 +303,7 @@ export async function query(
   function edge(e: Edge) {
     const evidence = e.evidence.slice(0, 100).map((p) => {
       const owner = get(p.owner)
-      const field = p.locator.split('#')[1]
-      const range = /@(\d+)-(\d+)$/.exec(p.locator)
-      const row = rows.get(p.owner)?.find(({ citation: c }) => {
-        if (c.locator === p.locator) return true
-        if (field !== c.field) return false
-        return range ? c.start <= Number(range[1]) && c.end >= Number(range[2]) : c.start === 0
-      })
+      const row = proofRow(rows.get(p.owner) ?? [], owner, p, e.method)
       return {
         resource_id: p.owner,
         source_id: owner.source,
@@ -252,8 +325,10 @@ export async function query(
   }
   const edges: ReturnType<typeof edge>[] = []
   function result(reason: string, more = false) {
-    const cursor = more && !inspect && !isPath && edges.length
-      ? sign(direct ? String(skip + edges.length) : edges.at(-1)!.id) : null
+    const cursor =
+      more && !inspect && !isPath && edges.length
+        ? sign(direct ? String(skip + edges.length) : edges.at(-1)!.id)
+        : null
     const data = info(reason, cursor)
     if (isPath && more) return { ...data, nodes: [], edges: [], path: [] }
     return { ...data, nodes: [...selected.values()], edges, ...(isPath ? { path: walk.ids } : {}) }
@@ -307,13 +382,69 @@ export async function query(
   const rendered = [...selected.values()]
   function page(length: number) {
     const more = start + length < walk.edges.length
-    const cursor = more && length && !inspect && !isPath
-      ? sign(direct ? String(skip + length) : edges[length - 1].id) : null
+    const cursor =
+      more && length && !inspect && !isPath
+        ? sign(direct ? String(skip + length) : edges[length - 1].id)
+        : null
     const data = info(length < edges.length ? 'token_limit' : reason, cursor)
     if (isPath && more) return { ...data, nodes: [], edges: [], path: [] }
-    return { ...data, nodes: rendered.slice(0, sizes[length]), edges: edges.slice(0, length),
-      ...(isPath ? { path: walk.ids } : {}) }
+    return {
+      ...data,
+      nodes: rendered.slice(0, sizes[length]),
+      edges: edges.slice(0, length),
+      ...(isPath ? { path: walk.ids } : {}),
+    }
   }
   if (isPath) return finish(fits(page(edges.length)) ? page(edges.length) : result('token_limit', true))
-  return finish(page(fittingPrefix(edges.length, n => fits(page(n)))))
+  const response = page(fittingPrefix(edges.length, (n) => fits(page(n))))
+  const relations = body.relations as string[] | undefined
+  if (
+    path !== '/graph/expand' ||
+    !snapshot.include_personal ||
+    after ||
+    (relations && !relations.includes('my_link'))
+  )
+    return finish(response)
+  // Personal overlays are never assertion proofs or inputs to shared traversal.
+  const links = await db.query<{ id: string; from_id: string; to_id: string }>(
+    `select 'personal/'||entry_id::text id,refs[1] from_id,refs[2] to_id from lake.personal
+      where workspace_id is not distinct from $1 and category='annotations' and payload->>'kind'='my_link'
+        and (($3 <> 'in' and refs[1]=any($2::uuid[])) or ($3 <> 'out' and refs[2]=any($2::uuid[])))
+      order by entry_id limit 101`,
+    [snapshot.workspace_id, roots, body.direction ?? 'both'],
+  )
+  if (!links.rows.length) return finish(response)
+  const ids = [...new Set(links.rows.flatMap((l) => [l.from_id, l.to_id]))]
+  const endpoints = await db.query<{ item: Node }>('select item from lake.context_lookup($1,$2,$3)', [
+    snapshot.workspace_id,
+    JSON.stringify(sources),
+    ids,
+  ])
+  const allowed = new Map(endpoints.rows.map(({ item }) => [item.id, item]))
+  const shown = new Set(response.nodes.map((n) => n.id))
+  const personal_edges = []
+  for (const link of links.rows) {
+    if (!allowed.has(link.from_id) || !allowed.has(link.to_id)) continue
+    const extra = [link.from_id, link.to_id].filter((id) => !shown.has(id))
+    if (
+      shown.size + extra.length > limitNodes ||
+      response.edges.length + personal_edges.length >= limitEdges ||
+      personal_edges.length >= 100
+    )
+      break
+    const additions = extra.map((id) => render(allowed.get(id)!))
+    const entry = { ...link, relation: 'my_link', private: true }
+    if (
+      !fits({
+        ...response,
+        nodes: [...response.nodes, ...additions],
+        personal_edges: [...personal_edges, entry],
+      })
+    )
+      break
+    personal_edges.push(entry)
+    extra.forEach((id) => shown.add(id))
+    response.nodes.push(...additions)
+  }
+  return finish(personal_edges.length ? { ...response, personal_edges } : response)
 }

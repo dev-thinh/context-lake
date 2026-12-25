@@ -90,6 +90,12 @@ it('projects private files, paginates edges, returns cited paths and never inter
   const ranked = await call('/search', { snapshot_id, mode: 'ranked', query: 'instructions' })
   expect(ranked.items[0].excerpt).toContain(injection)
   const id = ranked.items[0].id
+  await q.query(`insert into lake.personal(tenant_id,owner_id,category,personal,refs,payload)
+    values($1,$2,'annotations',true,$3,'{"kind":"my_link"}')`,[ids.t1,ids.a,[doc,id]])
+  expect(await call('/graph/expand',{snapshot_id,root_ids:[doc],relations:['my_link']})).toMatchObject({
+    personal_edges:[{from_id:doc,to_id:id,relation:'my_link',private:true}],edges:[],
+  })
+  await q.query("delete from lake.personal where category='annotations'")
   const sourceEvidence = await call('/evidence', { snapshot_id, question: 'instructions', resource_ids: [doc] })
   expect(sourceEvidence.items[0]).toMatchObject({ id, excerpt: injection })
   const linked = await call('/evidence', { snapshot_id, question: 'invoices' })
@@ -186,9 +192,10 @@ it('invalidates a pin after field revocation, filters before rank, and blocks gu
   ]
   // Exercise the SQL joins against synthetic visible rows in the test database.
   const visible: Sql = {
-    query: (sql, args) => q.query(sql.replace('lake.context_graph($1,$2)',
+    query: (sql, args) => q.query(sql.replace(/jsonb_array_elements\(\$2::jsonb\) p\s+cross join lateral lake.focused_analysis\([^\n]+/,
       'jsonb_array_elements($1::jsonb || $2::jsonb) as g(item)'),
-      [JSON.stringify(items.map(item => ({ ...item, source: s.sourceId }))), '[]', ...args!.slice(2)]),
+      [JSON.stringify(items.map(item => ({ ...item, source: s.sourceId }))),
+        JSON.stringify([{resolved:items.some(n=>n.id==='own') ? 'own' : 'f',name:'task.assignment_group'}]), ...args!.slice(2)]),
   }
   const result = await tableRules(visible, snapshot, { table: 'Incident' })
   validateResponse(contract('POST','/graph/rules'), 200, result)

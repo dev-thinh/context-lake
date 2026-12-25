@@ -1,0 +1,17 @@
+export const dependencies = new Set([
+  'reads',
+  'writes',
+  'controls',
+  'calls',
+  'emits',
+  'configured_handler',
+  'uses_table',
+  'overrides',
+  'governs_fields',
+  'policy',
+  'applies_to',
+  'references',
+  'extends',
+  'governs',
+  'targets',
+])

@@ -9,7 +9,8 @@ export async function tableRules(db: Sql, snapshot: Snapshot, body: Record<strin
     id: string; name: string; source_id: string; category: string; target: string; active: boolean | null
   }>(
     `with recursive visible as materialized (
-       select item from lake.context_graph($1,$2)
+       select item from jsonb_array_elements($2::jsonb) p
+       cross join lateral lake.focused_analysis($1,jsonb_build_array(p),lower($3),false)
        where item->>'kind' in ('table','business_rule')
           or item->>'relation' in ('extends','applies_to','uses_table')
      ), tables as materialized (

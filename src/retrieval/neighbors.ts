@@ -1,19 +1,7 @@
 import type { Graph, Edge } from '../graph/visibility.ts'
 
-export const dependencies = new Set([
-  'reads',
-  'writes',
-  'calls',
-  'uses_table',
-  'overrides',
-  'governs_fields',
-  'policy',
-  'applies_to',
-  'references',
-  'extends',
-  'governs',
-  'targets',
-])
+import { dependencies } from '../graph/dependencies.ts'
+export { dependencies }
 
 // Stable multi-root BFS. Keep the real endpoints even when traversing a reverse
 // dependency. A page can repeat its parent so no edge points outside the page.

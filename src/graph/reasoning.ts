@@ -7,6 +7,7 @@ const or = (a: Truth, b: Truth): Truth =>
   a === true || b === true ? true : a === null || b === null ? null : false
 // Evaluate supplied literals only. A missing field is unknown, distinct from an explicit blank.
 export function evaluate(filter: string, current: Values, previous: Values = {}): Truth {
+  if (filter === '') return true
   const { clauses, incomplete } = encoded(filter)
   if (incomplete || !clauses.length) return null
   function test({ field, operator, value }: (typeof clauses)[number]): Truth {
@@ -19,6 +20,18 @@ export function evaluate(filter: string, current: Values, previous: Values = {})
         return text === v
       case '!=':
         return text !== v
+      case 'LIKE':
+      case 'NOT LIKE':
+        return text.includes(v) === (operator === 'LIKE')
+      case 'STARTSWITH':
+        return text.startsWith(v)
+      case 'ENDSWITH':
+        return text.endsWith(v)
+      case 'SAMEAS':
+      case 'NSAMEAS':
+        return Object.hasOwn(current, v)
+          ? (text === String(current[v] ?? '')) === (operator === 'SAMEAS')
+          : null
       case 'IN':
         return v.split(',').includes(text)
       case 'NOT IN':
@@ -74,8 +87,9 @@ export function evaluate(filter: string, current: Values, previous: Values = {})
   return or(result, and(group, part))
 }
 // Prove a contradiction only on mandatory predicates. Unsupported constraints stay unknown.
-export function overlap(a: string, b: string) {
-  const all = [encoded(a), encoded(b)]
+export function overlap(a: string | undefined, b: string | undefined) {
+  if (a === undefined || b === undefined) return 'unknown'
+  const all = [a, b].filter((x) => x !== '').map((x) => encoded(x))
   if (all.some((f) => f.incomplete || !f.clauses.length || f.clauses.some((c) => c.join === 'NQ')))
     return 'unknown'
   const domains = new Map<string, { allow?: string[]; deny: Set<string> }>()
@@ -87,14 +101,17 @@ export function overlap(a: string, b: string) {
         continue
       }
       const d = domains.get(c.field) ?? { allow: undefined, deny: new Set<string>() }
-      const v = c.operator.includes('EMPTY')
-        ? ['']
-        : c.operator.endsWith('IN')
-          ? c.value.split(',')
-          : [c.value]
-      if (['ISEMPTY', '=', 'IN'].includes(c.operator))
+      const value = c.value.replaceAll('^^', '^')
+      const v =
+        c.operator.includes('EMPTY') || c.operator.endsWith('NULL')
+          ? ['']
+          : c.operator.endsWith('IN')
+            ? value.split(',')
+            : [value]
+      if (['ISEMPTY', 'ISNULL', 'EMPTYSTRING', '=', 'IN'].includes(c.operator))
         d.allow = d.allow ? d.allow.filter((x) => v.includes(x)) : v
-      else if (['ISNOTEMPTY', '!=', 'NOT IN'].includes(c.operator)) for (const x of v) d.deny.add(x)
+      else if (['ISNOTEMPTY', 'ISNOTNULL', '!=', 'NOT IN'].includes(c.operator))
+        for (const x of v) d.deny.add(x)
       else unknown = true
       domains.set(c.field, d)
     }

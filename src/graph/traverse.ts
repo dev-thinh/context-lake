@@ -1,3 +1,4 @@
+import { dependencies } from './dependencies.ts'
 import type { Edge, Graph } from './visibility.ts'
 export type Options = {
   direction?: 'in' | 'out' | 'both'
@@ -122,18 +123,5 @@ export const impact = (g: Graph, start: string, options: Pick<Options, 'depth' |
     direction: 'in',
     personal: false,
     inferred: false,
-    relations: [
-      'reads',
-      'writes',
-      'calls',
-      'uses_table',
-      'overrides',
-      'governs_fields',
-      'policy',
-      'applies_to',
-      'references',
-      'extends',
-      'governs',
-      'targets',
-    ],
+    relations: [...dependencies],
   })
