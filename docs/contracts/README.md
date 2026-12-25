@@ -2,13 +2,19 @@
 
 [Chỉ mục](../README.md) · [Sổ tay](../engineering.md) · [API](../api.md)
 
+[ServiceNow](../connectors/servicenow.md) · [Quản lý kết nối](../connectors/management.md) · [SDK](../connectors/sdk.md)
+
 ## Phạm vi sử dụng
+
+Inspect hỗ trợ allow_partial trên cả REST và MCP. [Tài liệu API](../api.md) ghi mặc định từng kênh và giới hạn khi gọi qua snapshot.
+
+[API và các ngoại lệ](../api.md) đối chiếu 98 operationId với runtime. Hợp đồng HTTP MCP có 5 tool trên `POST /mcp`. [Copilot qua stdio](../../src/mcp/copilot.ts) có [11 tool riêng](../copilot-graph.md), nhận snapshot từ lake_open. lake_evidence thuộc HTTP. Stdio có lake_catalog, lake_open, lake_analyze_impact, lake_expand, lake_path, lake_rules và lake_field_impact. Kiểm tra schema của đúng transport, kể cả tham số lake_overview. Bộ test schema job kiểm tra hình dạng dữ liệu. Đường xử lý [Worker](../../src/runtime/server.ts) dùng dispatcher và các hàng đợi trong DB.
 
 | Tệp | Bên tạo và bên nhận | Cách kiểm chứng |
 |---|---|---|
 | [openapi.json](openapi.json) | HTTP server và client web | OpenAPI 3.1.1, đường dẫn tương đối dưới /v1. DTO được tham chiếu bằng tên schema |
 | [mcp-tools.json](mcp-tools.json) | MCP server và agent chỉ đọc | Danh mục năm tool, inputSchema và outputSchema độc lập, endpoint /mcp |
-| [jobs.schema.json](jobs.schema.json) | Producer outbox và worker | Draft 2020-12, schema_version dạng chuỗi. Năm biến thể có phân biệt kiểu. Không chuyển credential qua payload |
+| [jobs.schema.json](jobs.schema.json) | Hợp đồng dự kiến và [test](../../tests/p1/jobs.test.ts) | Draft 2020-12, schema_version dạng chuỗi. Năm biến thể có phân biệt kiểu. Không chuyển credential qua payload |
 | [Migration PostgreSQL](../../db/migrations) | Người thiết kế DB và tác giả migration | Lịch sử thay đổi cấu trúc DB. Xem [mô hình dữ liệu](../data-model.md) |
 
 Xem [thay đổi về bằng chứng và ticket](../api.md) khi nâng cấp client hỏi đáp. Ví dụ ID rút gọn chỉ minh họa wire format. Dữ liệu đầu vào sau parse cần kiểm tra nghiệp vụ và quyền phía server. OpenAPI không mô tả hết tính hợp lệ của token, quan hệ chéo trường, xác minh nội dung tệp, quota, SSRF hay khả năng thực tế của từng connector.

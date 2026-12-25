@@ -1,5 +1,11 @@
 # Đặc tả giao diện và quy trình nghiệp vụ
 
+Trong Quản trị, chỉ cấp quyền thao tác riêng. Khi duyệt nguồn mới, kiểm tra phạm vi [đọc chung](security.md#đọc-chung-trong-tenant) trước khi đồng bộ.
+
+## Màn hình hiện có
+
+[Ứng dụng web](../apps/web) dùng một trang tại `/`. Người dùng chuyển mục trong ứng dụng. URL đăng nhập chứa fragment được xóa khi vào trang. Các route ở mục 1 là đề xuất điều hướng, chưa dùng làm liên kết trực tiếp. Xem [hướng dẫn Graph và Hỏi AI](phases/P8-P17-run.md) cho thao tác thực tế. Tạo câu trả lời cần bật mô hình. [Explorer](../explorer) có giao diện và định dạng xuất riêng.
+
 [Chỉ mục](README.md) · [Đồ thị nội dung](content-graph.md) · [API](api.md) · [P6](phases/P6.md) · [P7](phases/P7.md)
 
 Thiết kế này áp dụng cho **ứng dụng production dự kiến**. Bản [HTML ngoại tuyến](../explorer/index.html) chỉ mở tệp cục bộ, không có đăng nhập, credential, kết nối mạng hay lưu trữ lâu dài.
@@ -116,4 +122,4 @@ Mở vào đồ thị khi đã có nguồn. Thanh trên cùng hiển thị works
 | Trí nhớ | Xem, chỉnh sửa, xóa hoặc tắt tùy chọn riêng. Cho biết nguồn gốc và hạn dùng của nội dung ghi nhớ khi còn quyền |
 | Trợ lý bên phải | Khi có AI, hiện phạm vi đang dùng và bằng chứng cho từng kết luận. Chọn trích dẫn để xem node tương ứng. Chọn node để đưa vào câu hỏi. Giữ đồ thị và tìm kiếm dùng được khi AI tắt |
 
-Với câu hỏi “Sửa X trên Incident ảnh hưởng gì?”, hiển thị kiểu thay đổi, rủi ro, phạm vi và độ tin cậy theo [chính sách P7](phases/P7-context.md). Không vẽ nút khóa hay chừa khoảng trống cho đối tượng bị ẩn. Chỉ hiện hành động yêu cầu review khi có quy trình xử lý thật. Chức năng trò chuyện là định hướng sau khi kiểm chứng quyền, chưa thuộc nghiệm thu LLM trong P7.
+Với câu hỏi “Sửa X trên Incident ảnh hưởng gì?”, hiển thị kiểu thay đổi, rủi ro, phạm vi và độ tin cậy theo [chính sách P7](phases/P7-context.md). Không vẽ nút khóa hay chừa khoảng trống cho đối tượng bị ẩn. Chỉ hiện hành động yêu cầu review khi có quy trình xử lý thật. Hỏi AI đã có trên bản cá nhân. Tiêu chí P7 cho lớp developer vẫn cần kiểm chứng quyền riêng.

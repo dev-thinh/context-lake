@@ -1,10 +1,18 @@
 # ServiceNow · Đọc metadata cấu hình
 
+Trước khi đưa script hoặc điều kiện vào graph, xác nhận có thể [chia sẻ cho toàn tenant](../security.md#đọc-chung-trong-tenant). Kiểm tra kết nối nguồn và xác minh cá nhân phục vụ các mục đích riêng.
+
 [Quản lý](management.md) · [SDK](sdk.md) · [Đồng bộ](../ingestion.md) · [P3](../phases/P3.md) · [Đồ thị](../content-graph.md)
 
 ServiceNow là provider ngoài đầu tiên. File hoạt động độc lập. Mục tiêu P3 là nhập cấu hình được chủ nguồn duyệt, đối soát được theo từng bảng và truy ngược tới bằng chứng. Không nhập ticket, dữ liệu nghiệp vụ, journal, attachment, user, mật khẩu hoặc giá trị thuộc tính hệ thống. Không tạo, sửa, xóa record, cài callback, chạy script, deploy hay apply vào instance. Đây là thiết kế từ cơ sở dữ liệu rỗng, chưa xác nhận trên instance khách hàng.
 
-## 1. Thiết lập và kiểm tra xác thực
+## Hai cách kết nối hiện có
+
+- Đường quản lý dùng [manifest](../../src/connectors/servicenow/runtime.ts) và [client OAuth](../../src/connectors/servicenow/client.ts). Mục 1 trình bày yêu cầu cấu hình cho đường này.
+- Đường cá nhân dùng Basic qua HTTPS trong [local](../../src/connectors/servicenow/local.ts), [ITSM](../../src/connectors/servicenow/itsm.ts), [PDI](../../src/connectors/servicenow/pdi.ts) và [xác minh quyền cá nhân](../../src/connectors/servicenow/personal.ts). Bộ xác minh giới hạn origin dạng `https://dev<chữ số>.service-now.com`. Truy vấn cố định `sys_id=javascript:gs.getUserID()` trên sys_user dùng để nhận diện người gọi. Bảng này không thuộc danh mục nhập graph. Không suy rộng hỗ trợ PDI sang môi trường doanh nghiệp.
+- [Adapter](../../src/connectors/servicenow/adapter.ts) tăng sysparm_offset theo bước 100 và đọc lại cửa sổ để so khớp trước khi chốt checkpoint. Mục 4 nêu thêm lựa chọn thiết kế. Kiểm tra confirmedDeletes trong runtime trước khi coi bản ghi biến mất là đã xóa. Webhook ServiceNow chưa hoạt động.
+
+## 1. Thiết lập và kiểm tra xác thực OAuth
 
 1. Quản trị viên của khách hàng kiểm tra release, plugin OAuth 2.0 và quy trình thay đổi trên instance thử nghiệm. Đối với cấu hình mô tả trong [Client Credentials](https://www.servicenow.com/docs/r/platform-security/authentication/client-credentials.html), bật thuộc tính boolean `glide.oauth.inbound.client.credential.grant_type.enabled` nếu đã được phép. [Hướng dẫn tạo thuộc tính](https://www.servicenow.com/docs/r/platform-security/authentication/create-cc-sys-prop.html) nêu vai trò quản trị dùng để thiết lập. Connector không tự sửa thuộc tính này.
 2. Tạo OAuth client inbound riêng cho từng môi trường. Gắn **OAuth Application User** là tài khoản tích hợp chuyên dụng với quyền đọc tối thiểu và giới hạn **REST API Auth Scope** theo [hướng dẫn ServiceNow](https://www.servicenow.com/docs/r/platform-security/authentication/add-oauth-application-user.html). Kiểm tra quyền truy cập web service, bảng, hàng, trường và domain. Không cấp admin cho worker. Nếu không đáp ứng được thì dừng onboarding.
@@ -28,26 +36,35 @@ Khi nhận 200, kiểm tra JSON, access_token không rỗng, loại Bearer và e
 
 ## 2. Danh mục và lựa chọn trường
 
-Đây là allowlist của sản phẩm để probe trên instance đích. Bảng và trường cụ thể có thể khác theo release, plugin và ACL. Ba collector đầu là bộ nghiệm thu lõi P3. Các dòng còn lại là profile mở rộng tắt mặc định, chỉ bật từng dòng khi đã có fixture, quyền, chi phí và kiểm thử tương ứng. Không tự kích hoạt profile khi phát hiện bảng.
+[Danh mục mã nguồn](../../src/connectors/servicenow/tables.ts) có 21 bảng. [ITSM Core](../../src/connectors/servicenow/itsm.ts) chọn 18 nhóm cấu hình cho 10 bảng nghiệp vụ trong [phạm vi P6](../phases/P6-run.md#nguồn-ngoài). Cột Core cho biết có profile. Quyền đọc, bộ lọc và trường thực tế còn phụ thuộc selection, phiên bản và ACL. Cả ba bảng đầu hỗ trợ chế độ cơ bản. Các bảng còn lại yêu cầu chế độ mở rộng.
 
-Mỗi dòng luôn cần `sys_id,sys_updated_on` cùng các trường ở cột bắt buộc. Trường tùy chọn phải được chọn cụ thể. `sys_mod_count` là tùy chọn chung nếu đã kiểm chứng. Cột cuối mô tả dữ liệu để tạo alias hoặc cạnh ở P4 sau khi phân giải đúng đích. Không tạo node giả cho tham chiếu thiếu.
+Bắt buộc chung có `sys_id` và `sys_updated_on`. `sys_mod_count` là tùy chọn chung. Các cột sau liệt kê phần bổ sung. Trường mã và điều kiện còn cần quyền đọc code.
 
-| Collector → kind | Partition Table API | Bắt buộc thêm | Tùy chọn cho phép | Ánh xạ |
+| Bảng | Loại | Core | Bắt buộc thêm | Tùy chọn thêm |
 |---|---|---|---|---|
-| tables → table | `sys_db_object` | name | label, super_class, sys_scope | name và label là alias. super_class trỏ bảng cha |
-| fields → field | `sys_dictionary` | name, element | column_label, internal_type, reference, mandatory, read_only, max_length, active, sys_scope | Lọc element khác rỗng. Bảng name defines trường name.element. reference trỏ bảng đích |
-| business_rules → business_rule | `sys_script` | name, collection | when, order, action_insert, action_update, action_delete, action_query, active, sys_scope, filter_condition, condition, script | collection xác định bảng đích nếu có. Cờ action mô tả trigger |
-| scopes → scope | `sys_scope` | scope | name, version, short_description | Dùng scope làm alias ứng dụng |
-| choices → choice | `sys_choice` | name, element, value | label, language, sequence, inactive, dependent_value | Gắn lựa chọn với name.element và ngôn ngữ |
-| script_includes → script_include | `sys_script_include` | name | api_name, client_callable, description, active, sys_scope, script | Alias API có scope, phân tích lời gọi tĩnh |
-| scheduled_jobs → scheduled_job | `sysauto_script` | name | run_type, active, sys_scope, script | Lịch chạy là metadata |
-| ui_policies → ui_policy | `sys_ui_policy` | short_description, table | order, on_load, reverse_if_false, active, sys_scope, conditions, script_true, script_false | table chỉ bảng chịu chính sách |
-| ui_policy_actions → ui_policy_action | `sys_ui_policy_action` | ui_policy, field | table, mandatory, visible, disabled, cleared | Liên kết policy theo ID, trường theo bảng đã phân giải |
-| client_scripts → client_script | `sys_script_client` | name, table | type, field, ui_type, active, sys_scope, script | Ghi sự kiện UI và trường đích khi xác định |
-| ui_actions → ui_action | `sys_ui_action` | name, table | action_name, client, active, sys_scope, condition, script | Alias action và ngữ cảnh bảng |
-| acls → acl | `sys_security_acl` | name, operation, type | admin_overrides, active, sys_scope, condition, script | Chỉ tạo governs khi phân giải chính xác. Không thực thi ACL để cấp quyền lake |
+| sys_db_object | table | Có | name | label, super_class, sys_scope |
+| sys_dictionary | field | Có | name, element | column_label, internal_type, reference, mandatory, read_only, max_length, active, sys_scope |
+| sys_script | business_rule | Có | name, collection | when, order, action_insert, action_update, action_delete, action_query, active, sys_scope, filter_condition, condition, script, advanced, template, abort_action |
+| sys_scope | scope | Không | scope | name, version, short_description |
+| sys_choice | choice | Có | name, element, value | label, language, sequence, inactive, dependent_value |
+| sys_script_include | script_include | Có | name | api_name, client_callable, description, active, sys_scope, script |
+| sysauto_script | scheduled_job | Có | name | run_type, active, sys_scope, script, condition |
+| sys_ui_policy | ui_policy | Có | short_description, table | order, on_load, reverse_if_false, inherit, active, sys_scope, conditions, script_true, script_false |
+| sys_ui_policy_action | ui_policy_action | Có | ui_policy, field | table, mandatory, visible, disabled, cleared |
+| sys_script_client | client_script | Có | name, table | type, field, ui_type, active, sys_scope, script, condition, applies_extended, order |
+| sys_ui_action | ui_action | Có | name, table | action_name, client, active, sys_scope, condition, script, client_script_v2, order |
+| sys_security_acl | acl | Có | name, operation, type | admin_overrides, active, sys_scope, condition, script |
+| sysrule_assignment | assignment_rule | Có | name, table | active, order, condition, script |
+| sysrule_view | view_rule | Có | name, table | active, order, condition, script |
+| sysrule_escalate | escalation_rule | Có | name, table | order, condition, assignment_script, advanced_condition, reset_condition, pause_condition |
+| sys_data_policy2 | data_policy | Có | short_description, model_table | conditions, active, inherit, reverse_if_false |
+| sys_data_policy_rule | data_policy_action | Có | field, sys_data_policy | table, mandatory, disabled |
+| sys_dictionary_override | dictionary_override | Có | name, element | base_table, mandatory_override, read_only_override, calculation_override, calculation, reference_qual_override, reference_qual |
+| sysevent_email_action | notification | Có | name, collection | active, condition, advanced_condition, event_name, send_when |
+| sysevent_register | event | Không | event_name | table, description |
+| sysevent_script_action | script_action | Không | name, event_name | active, order, condition_script, script |
 
-Loại hẳn `sys_properties`, `v_plugin`, bảng phát hiện tự động và mọi bảng giao dịch khỏi profile trên. Không cho wildcard, dot-walk tùy ý, `sysparm_query_no_domain`, điều kiện `javascript:` hay URL từ dữ liệu trả về. Các trường chứa code hoặc điều kiện cần phê duyệt riêng theo miền, quét bí mật trước lưu và mặc định tắt embedding. Không chạy code kể cả khi phân tích. Chỉ suy ra reads/writes từ bằng chứng cú pháp tĩnh đủ rõ, kèm locator và phiên bản. Cờ action_update không chứng minh rule ghi một trường cụ thể.
+Loại hẳn `sys_properties`, `v_plugin`, bảng phát hiện tự động và mọi bảng giao dịch khỏi profile trên. Không cho wildcard, dot-walk tùy ý, `sysparm_query_no_domain`, điều kiện `javascript:` do người dùng nhập hay URL từ dữ liệu trả về. Các trường chứa code hoặc điều kiện cần phê duyệt riêng theo miền, quét bí mật trước lưu và mặc định tắt embedding. Không chạy code kể cả khi phân tích. Chỉ suy ra reads/writes từ bằng chứng cú pháp tĩnh đủ rõ, kèm locator và phiên bản. Cờ action_update không chứng minh rule ghi một trường cụ thể.
 
 **Quyền và phiên bản.** Dùng `approved_domain` khi chủ nguồn xác nhận tập con đồng nhất cho đúng nhóm, kèm ngày hết hạn, phiên bản và cơ chế thu hồi. Mọi lần đọc kiểm tra membership và quyền trường hiện tại. Nếu có ACL động không thể kiểm chứng thì loại khỏi pilot. `verify` kiểm tra lại nội dung qua tài khoản kỹ thuật, vẫn cần bằng chứng quyền người đọc độc lập. Không coi dữ liệu sys_security_acl là bản sao quyết định quyền. Mất trường đã duyệt phải chặn bản cũ liên quan ngay, vô hiệu dẫn xuất và yêu cầu đánh giá lại.
 

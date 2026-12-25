@@ -1,4 +1,4 @@
-# P7 · Chạy thử lớp cá nhân, duyệt nhóm và hạn mức
+# Tài liệu cá nhân, chia sẻ và hạn mức
 
 [Kế hoạch P7](P7.md) · [Ngữ cảnh developer](P7-context.md) · [Cách mở ứng dụng](P6-run.md) · [Quy tắc sử dụng](../cost.md)
 
@@ -7,8 +7,8 @@
 1. Mở liên kết mới từ `pnpm local:login`. **Khám phá** hiển thị đồ thị ở giữa. Mở **Ngữ cảnh** để xem nguồn trong snapshot và trạng thái cá nhân hóa. Trên điện thoại dùng trình đơn góc trái và nút biểu tượng các lớp.
 2. Khi có quyền, chọn **Mở bảng ITSM** để đổi bảng trên nguồn ITSM Core đang xem. Với nhiều nguồn, vào **Nguồn dữ liệu** và chọn bảng thuộc đúng instance. Di chuột hoặc dùng Tab để làm nổi quan hệ. Chuyển sang **Danh sách** khi sơ đồ quá dày.
 3. Chọn đối tượng để mở chi tiết. **Mở rộng** thêm quan hệ. **Tác động** hiển thị riêng các phụ thuộc theo kiểu thay đổi, trong phạm vi được phép. Dùng **Quay lại** để phục hồi đồ thị trước đó.
-4. Khi lớp cá nhân được bật, chọn **Update Set → So sánh Update Set** trên đối tượng ServiceNow. Chỉ hiện bản ghi được xác minh. **Riêng tư** dẫn tới ghi chú. **Ngữ cảnh riêng** quản lý bộ sưu tập, tùy chọn và tệp phiên. Chưa có trò chuyện LLM.
-5. Nếu thấy **Cần xác minh quyền đọc**, chọn **Kiểm tra nguồn**. Với PDI cục bộ, làm theo hướng dẫn dưới đây. Với instance khác, liên hệ chủ nguồn để xác minh theo quy trình quản trị. Không cần đồng bộ lại để cấp quyền.
+4. Khi lớp cá nhân được bật, chọn **Update Set → So sánh Update Set** trên đối tượng ServiceNow. Chỉ hiện bản ghi được xác minh. **Riêng tư** dẫn tới ghi chú. **Ngữ cảnh riêng** quản lý bộ sưu tập, tùy chọn và tệp phiên. Xem [Hỏi AI cục bộ](P8-P17-run.md) để cấu hình mô hình.
+5. Từ migration 090, [graph chung](../security.md#đọc-chung-trong-tenant) không cần xác minh PDI cá nhân. Nếu nguồn bị chặn, kiểm tra kết nối. Các bước dưới đây dành cho chức năng xác minh cá nhân.
 
 ### Xác minh quyền đọc trên PDI cá nhân
 
@@ -24,7 +24,7 @@ Khi nghiệm thu UI, thử cả nguồn bị chặn và nguồn có quyết đ�
 
 Bản này dùng PostgreSQL, kho tệp và ứng dụng web P6. Chạy `pnpm local` theo hướng dẫn P6. Nếu container ứng dụng đang chạy mã cũ, sao lưu trước khi nâng cấp và khởi động lại ứng dụng theo [quy trình P6](P6-run.md). Migration 070–075 mở rộng schema hiện có. Sổ mới ghi nhận việc phát sinh sau nâng cấp. Không hồi tố lượt gọi P2 hoặc P5.
 
-G7 vẫn cần đối soát độc lập, thẩm định bảo mật và thử nghiệm hai danh tính ServiceNow thật. Chưa bật AI Chat, model trả phí hoặc dịch vụ đọc ACL đặc quyền.
+G7 vẫn cần đối soát độc lập, thẩm định bảo mật và thử nghiệm hai danh tính ServiceNow thật. Bản cá nhân có Hỏi AI cục bộ tùy chọn. G7 chưa xác nhận model trả phí hoặc dịch vụ đọc ACL đặc quyền.
 
 ## Thử trên giao diện
 
@@ -38,9 +38,9 @@ G7 vẫn cần đối soát độc lập, thẩm định bảo mật và thử n
 
 - POST `/v1/contexts/compose` nhận snapshot và resource đã được cấp quyền. Kết quả tách `shared`, `annotations` và `files`. Tắt lớp riêng trả hai mảng rỗng. Nội dung riêng là văn bản, không được thực thi. MCP hiện có năm công cụ đọc, gồm cả [lake_evidence](../api.md).
 - POST `/v1/developer-context` nhận snapshot, nguồn, resource và tùy chọn Update Set. Chỉ so sánh trường văn bản nội tuyến có quyền so sánh ở cả hai phiên bản. Bản ghi nhận và bản nền chỉ được dùng khi có tham chiếu revision đã công bố. Trường vắng hoặc không thể so sánh bị bỏ qua. Không suy ngược lịch sử từ cấu hình hiện hành.
-- Nguồn ServiceNow cần quyết định xác minh theo tenant, nguồn, epoch, actor, sys_id, phiên bản kết nối và thời hạn. Vai trò API không được tự ghi quyết định. **Kể cả máy cá nhân**, nguồn P6 chưa có xác minh sẽ bị chặn đọc trong P7. Tệp riêng và các nguồn khác có quyền vẫn hoạt động. Chỉ bộ thử ngoại tuyến của trình khởi chạy cục bộ dùng dữ liệu giả trong lake_test.
+- Quyết định PDI cá nhân áp dụng cho dữ liệu developer riêng và các đường xử lý còn kiểm tra quyền cá nhân. Graph đã công bố trong workspace chung áp dụng chính sách đọc chung từ 090.
 - Chủ nguồn dùng `node scripts/developer-access.ts <đường-dẫn-tệp>` với DATABASE_MIGRATION_URL trong môi trường quản trị để nhập một quyết định đã xác minh. Định dạng theo kiểu Decision trong [connector](../../src/connectors/servicenow/decisions.ts). Tệp phải đến từ bên xác minh tin cậy, không nhận từ client. Công cụ kiểm tra nguồn, cấu hình, thời hạn và thứ tự xác minh, không tự xác thực với ServiceNow. Đặt tệp ngoài repo. Thu hồi bằng cách đặt revoked=true trên đúng dòng developer_access qua vai trò quản trị DB.
-- Bảng `developer_access` chứa xác nhận của bên xác minh nguồn, `developer_fields` giới hạn trường theo resource và version. Thay quyết định bằng bản mới trong một giao dịch, cấp decision_id mới, không kéo dài quyền cũ. Bảng `developer_work` chỉ nhận mốc và tùy chỉnh đã kiểm chứng. Chưa có kết nối tự động đến dịch vụ xác minh bên ngoài, truy vấn trực tiếp Customer Update XML hoặc nhập preference thật. Không mở rộng 17 nhóm ITSM.
+- Bảng `developer_access` chứa xác nhận của bên xác minh nguồn, `developer_fields` giới hạn trường theo resource và version. Thay quyết định bằng bản mới trong một giao dịch, cấp decision_id mới, không kéo dài quyền cũ. Bảng `developer_work` chỉ nhận mốc và tùy chỉnh đã kiểm chứng. Bản cá nhân có [xác minh PDI](../native.md). Việc truy vấn trực tiếp Customer Update XML và nhập preference thật cần kiểm chứng riêng. Không mở rộng 18 nhóm ITSM.
 - REST và MCP trả `assessment` cho tác động. Mặc định chỉ phân tích phần nhìn thấy, rủi ro và độ tin cậy chưa xác định. Duyệt xong không chứng minh an toàn. Biến `LAKE_APPROVED_IMPACT` mặc định tắt. Chỉ bật sau phê duyệt của chủ nguồn và kiểm chứng độc lập. Khi bật, hệ thống chỉ tra mã đã duyệt trong `impact_disclosures` theo actor, quyết định, đích, phiên bản, thay đổi và hạn dùng. Không tạo node ẩn hoặc gửi script ra ngoài. Tắt cờ để quay lại cảnh báo mặc định.
 
 ## Đơn vị, giới hạn và đối soát

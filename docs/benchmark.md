@@ -1,5 +1,9 @@
 # Đo tốc độ duyệt Context Lake
 
+## Kiểm tra riêng bước chọn trích đoạn inspect
+
+Ngày 25/12/2026, đo trên dữ liệu tổng hợp gồm 20 node Business Rule và 60 trích đoạn ngắn, phân phối luân phiên, ngân sách 6.000 token E5. Cả hai cách chọn cùng 31 trích đoạn trong bốn lượt đo. Duyệt tuần tự gọi bộ đếm 32 lần, [fittingPrefix](../src/retrieval/service.ts) gọi 8 lần. Phép đo chỉ tính bước chọn số trích đoạn vừa ngân sách. Chưa đo thời gian SQL, truyền MCP hoặc độ chính xác trên câu hỏi thực tế.
+
 ## Chạy lại bằng PowerShell
 
 Cần Docker, Node.js và các gói của dự án. Script tạo PostgreSQL riêng trên cổng loopback ngẫu nhiên, sau đó dọn container thử nghiệm.

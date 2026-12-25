@@ -1,5 +1,7 @@
 # Tiếp nhận tài liệu và đồng bộ nguồn
 
+**Phạm vi đang chạy.** [Worker](../src/runtime/server.ts) xử lý hàng đợi đồng bộ, tệp và chia sẻ theo cấu hình. [Scan](../src/sync/scan.ts) gom trang trong bộ nhớ và xuất bản theo partition. Khi một phần thất bại, kiểm tra từng checkpoint trước khi suy ra độ phủ toàn nguồn. Các mô tả staging bền vững và webhook bên dưới là yêu cầu thiết kế.
+
 [Chỉ mục](README.md) · [SDK](connectors/sdk.md) · [Quản lý kết nối](connectors/management.md) · [ServiceNow](connectors/servicenow.md) · [Schema job](contracts/jobs.schema.json) · [API](api.md)
 
 Hệ thống khởi tạo với 0 source nội dung, tài liệu, node và cạnh. Không chạy seed hoặc nhập từ kho cũ. P1 định nghĩa resource và SDK. P2 triển khai điều phối bằng nguồn giả trong test. P3 nhận File và metadata ServiceNow chỉ đọc. P4 phân giải đồ thị, P5 truy vấn, P6 tích hợp REST, MCP và UI, P7 kiểm soát chi phí nâng cao, P8 nghiệm thu phát hành. Git và wiki thuộc phạm vi mở rộng sau này.
@@ -100,6 +102,10 @@ sequenceDiagram
 - Tôn trọng thời gian chờ do nguồn trả, retry lỗi tạm với backoff, jitter và trần số lần. Lỗi quyền dừng phân đoạn liên quan. Dữ liệu hỏng đưa vào vùng cách ly và đánh dấu thiếu. Khi hết lượt thử, lưu tham chiếu việc lỗi để điều tra và phát lại có kiểm soát. Không tăng watermark qua lỗi chưa giải quyết.
 
 ## 5. Nhận sự kiện và phát lại công việc
+
+**Chưa dùng webhook cho nguồn thật.** [API](../src/http/management.ts) loại action events khỏi đường quản lý. [Worker](../src/runtime/server.ts) có đường nội bộ `POST /connections/{id}/events` khi có dispatcher. [Inbox](../src/sync/inbox.ts) nhận tối đa 8 KiB, x-signature, x-timestamp theo mili giây và đọc source, partition, event từ body rồi kiểm tra quan hệ với connection trong DB. Chỉ mô phỏng P2 cung cấp khóa. Worker ServiceNow và bản cá nhân trả unsupported khi lấy khóa.
+
+**Hợp đồng đích.** Ví dụ sau phục vụ kiểm thử schema.
 
 `POST /v1/connections/{id}/events` chỉ mở khi có đăng ký sự kiện được duyệt. File và cấu hình ServiceNow mặc định đều tắt. Không cài webhook lên instance. Đây là hợp đồng của cổng nhận trong lake với bên phát đã đăng ký.
 

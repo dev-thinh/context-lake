@@ -1,6 +1,6 @@
 # Đồ thị nội dung và Graph Explorer
 
-Nếu đang dùng ứng dụng Docker, xem [thao tác chọn nhiều nút, phím tắt, lưu góc nhìn và hỏi AI](phases/P8-P17-run.md). Bản HTML ngoại tuyến chỉ xử lý tệp trong tab.
+Nếu đang dùng ứng dụng Docker hoặc Native, xem [thao tác chọn nhiều nút, phím tắt, lưu góc nhìn và hỏi AI](phases/P8-P17-run.md). Bản HTML ngoại tuyến chỉ xử lý tệp trong tab.
 
 [Chỉ mục](README.md) · [Mở giao diện cục bộ](../explorer/index.html) · [Đặc tả truy vấn](retrieval.md) · [P4 · Dựng graph](phases/P4.md) · [P6 · UI](phases/P6.md)
 
@@ -88,6 +88,8 @@ Khi chọn **incident.priority**, người dùng thấy bảng định nghĩa, r
 - **Dữ liệu lớn** dùng giới hạn của [API](api.md), trình bày phần bị cắt và cách tiếp tục. Không tải toàn bộ tenant xuống browser để tự lọc.
 
 ## 6. Bản cục bộ đi kèm
+
+**Trao đổi JSON.** [Explorer](../explorer/graph.js) đọc và xuất cạnh có đầu mút `a`, `b` trong bundle context-lake-local-1. [Bộ nhập trên server](../src/documents/parse.ts) đọc `source` hoặc `from` và `target` hoặc `to`. Khi chuyển tệp có cạnh sang ứng dụng web, ánh xạ `a` thành `source`, `b` thành `target` và kiểm tra lại ID cùng loại cạnh. Không mặc định các trường proof và soft được giữ nguyên. Chỉ mở bundle từ nguồn tin cậy và kiểm tra nội dung trước khi chia sẻ.
 
 Mở [explorer/index.html](../explorer/index.html) bằng trình duyệt. Không cần server. Kéo thả hoặc chọn tệp của bạn. Chưa chọn tệp thì màn hình trống. Không có kết nối tới Git, wiki, ServiceNow hoặc model. Mọi dữ liệu chỉ nằm trong bộ nhớ của tab cho tới khi xóa phiên hoặc tải lại.
 

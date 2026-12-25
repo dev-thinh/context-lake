@@ -1,5 +1,9 @@
 # Quản lý connection, discovery và source
 
+Gắn nguồn vào workspace chung sẽ [mở quyền đọc trong tenant](../security.md#đọc-chung-trong-tenant). Thu hồi riêng grant read không dừng chia sẻ nguồn.
+
+Để cấu hình máy cá nhân, xem [Docker](../phases/P6-run.md#nguồn-ngoài), [Native](../native.md) và [hai đường xác thực ServiceNow](servicenow.md). Các ví dụ dưới đây mô tả luồng quản lý. Đối chiếu [ngoại lệ refresh và webhook](../api.md) trước khi tự động hóa.
+
 [API](../api.md) · [SDK](sdk.md) · [Hồ sơ ServiceNow](servicenow.md) · [Đồng bộ](../ingestion.md) · [Bảo mật](../security.md)
 
 P2 xây luồng điều khiển bằng adapter giả. P3 áp dụng cho ServiceNow, P6 dùng lại qua REST và giao diện. File đi qua [upload](../ingestion.md) và có ACL nội bộ. Các ID và định mức dưới đây chỉ dùng trong fixture, không tự tạo dữ liệu khi cài đặt.

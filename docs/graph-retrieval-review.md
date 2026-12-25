@@ -1,5 +1,7 @@
 # Đánh giá Graph, truy xuất và trả lời theo nguồn
 
+Đánh giá này ghi nhận bản đến migration 084. Đọc tiếp [đợt 085–089 và structure-v6](graph-analysis-review.md) để xác định nhận xét nào còn áp dụng.
+
 ## Phạm vi đã đối chiếu
 
 | Nhận định trong audit | Kết quả kiểm tra và quyết định |

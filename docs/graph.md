@@ -1,5 +1,7 @@
 # Dựng đồ thị nội dung và phân giải thực thể
 
+[Đọc chung từ 090](security.md#đọc-chung-trong-tenant) thay đổi phạm vi người xem. Các bằng chứng vẫn phải khớp phiên bản, trường và phạm vi nguồn.
+
 [Đọc Graph đã xuất bản trong GitHub Copilot](copilot-graph.md)
 
 ### Phân tích bảng với structure-v6
@@ -13,6 +15,8 @@ Khi có `fields`, `/graph/analyze` mặc định xét cả bảng con. Đặt `i
 Trong **Tài liệu riêng**, quản trị viên sở hữu tài liệu có thể chọn **Ánh xạ** rồi chọn nguồn ServiceNow đang hoạt động mà mình được đọc và nhập mã phê duyệt. Mở snapshot mới chứa cả hai nguồn. Cú pháp Markdown `[[incident.priority]]` dùng cùng cơ chế phân giải với `lake://mapped/field/incident.priority`. Tệp đã nhập trước khi nâng cấp cần được nhập lại để phân tích cú pháp mới. Trường hợp nhiều nguồn cùng khớp vẫn được báo mơ hồ.
 
 ### Dựng lại chỉ mục
+
+[scripts/reindex-rules.ts](../scripts/reindex-rules.ts) dùng host postgres, kho /private và chủ local/owner của Docker. Script chưa hỗ trợ socket PostgreSQL và danh tính ITSM của Native. Trên Native, kiểm tra riêng phiên bản chỉ mục và kế hoạch dựng lại trước khi nâng cấp.
 
 Áp dụng migration 087–089 trước khi khởi động bản mới. Thêm `--all` cuối lệnh dưới đây để xử lý mọi tài nguyên đang hoạt động theo lô 128 khi nâng cấp bộ phân tích. Thêm `--force` để tính lại cả bản ghi đã dùng cùng phiên bản extractor. Chờ đồng bộ hoàn tất và dùng đúng revision hiện tại. Lệnh không tải dữ liệu từ PDI. Nếu thay đổi phạm vi đồng bộ, hãy duyệt lại cấu hình nguồn và đồng bộ các trường mới.
 

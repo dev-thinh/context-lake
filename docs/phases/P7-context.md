@@ -1,5 +1,7 @@
 # P7 · Ngữ cảnh developer và phân tích tác động theo quyền
 
+Quyết định cá nhân trong tài liệu này áp dụng cho ngữ cảnh developer riêng. Xem [quyền đọc graph chung từ 090](../security.md#đọc-chung-trong-tenant) khi kiểm tra dữ liệu đã công bố.
+
 [Kế hoạch P7](P7.md) · [Bảo mật](../security.md) · [Truy xuất](../retrieval.md) · [Kiểm thử](../testing.md)
 
 **Trạng thái** — [Bản chạy thử P7](P7-run.md) áp dụng quyết định nguồn đã được xác minh theo actor và phiên bản, tách mức công bố khỏi đồ thị nhìn thấy. Kiểm thử dùng quyết định giả lập. Chưa chứng nhận hai tài khoản thật, tự đồng bộ Update Set hoặc công bố kết luận từ dịch vụ đặc quyền.
@@ -36,7 +38,7 @@ Update Set ghi nhận thay đổi trên instance chung. Việc chọn set không
 
 Mở rộng connector theo từng nhóm được duyệt riêng. Đọc `sys_update_set`, `sys_update_xml` và đối chiếu `sys_update_version` khi có quyền và dữ liệu. Giới hạn payload theo loại đối tượng và trường, xử lý XML như dữ liệu không tin cậy. Không gửi nguyên payload cho model. Một số thay đổi không có Customer Update. Xem [Customer Updates](https://www.servicenow.com/docs/r/platform-security/r_CustomerUpdatesTable.html).
 
-Chỉ nhập tùy chỉnh của tài khoản đã liên kết theo danh sách khóa được phép trong `sys_user_preference`, đúng bảng và view. Xác minh cơ chế lưu danh sách của instance trước khi bổ sung `sys_ui_list` và `sys_ui_list_element`. Ẩn field trên form chỉ thay đổi cách trình bày. Xem [Form personalization](https://www.servicenow.com/docs/r/platform-administration/c_FormPersonalizationAdmin.html). Không tự mở rộng phạm vi 17 nhóm ITSM đã duyệt.
+Chỉ nhập tùy chỉnh của tài khoản đã liên kết theo danh sách khóa được phép trong `sys_user_preference`, đúng bảng và view. Xác minh cơ chế lưu danh sách của instance trước khi bổ sung `sys_ui_list` và `sys_ui_list_element`. Ẩn field trên form chỉ thay đổi cách trình bày. Xem [Form personalization](https://www.servicenow.com/docs/r/platform-administration/c_FormPersonalizationAdmin.html). Không tự mở rộng phạm vi 18 nhóm ITSM đã duyệt.
 
 ## 2. Khi A hỏi về incident.field_x
 

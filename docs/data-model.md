@@ -1,10 +1,46 @@
 # Mô hình dữ liệu và tính nhất quán
 
-Xem [migration 078–084](phases/P8-P17-run.md) cho cấu trúc đang triển khai. `projection_changes` ghi nhận thay đổi theo nguồn. `local_edges` lưu cặp ứng viên theo phiên bản. `label_index` lưu dữ liệu nhãn để thu hẹp ứng viên. Khi trả kết quả vẫn phải kiểm tra trường được đọc.
+Xem [migration 078–089](phases/P8-P17-run.md) cho cấu trúc đang triển khai. `projection_changes` ghi nhận thay đổi theo nguồn. `local_edges` lưu cặp ứng viên theo phiên bản. `label_index` lưu dữ liệu nhãn để thu hẹp ứng viên. Khi trả kết quả vẫn phải kiểm tra trường được đọc.
 
 [Chỉ mục](README.md) · [Migration](../db/migrations) · [Đồ thị](graph.md) · [Xử lý](processing.md) · [Tiếp nhận](ingestion.md) · [Truy vấn](retrieval.md)
 
 PostgreSQL giữ danh tính, quyền, lịch sử, FTS, vector, hàng đợi và con trỏ xuất bản. Kho đối tượng riêng giữ tệp theo chính sách lưu trữ. Một lần đọc có thể dùng nhiều nguồn. Mỗi nguồn có lịch đồng bộ và thứ tự xuất bản riêng.
+
+## Schema hiện hành
+
+[090_shared_graph.sql](../db/migrations/090_shared_graph.sql) thêm view read_scopes và thay định nghĩa context_sources, scoped_nodes. Sau 54 migration có 63 bảng, 6 view và 49 hàm. [Quy tắc đọc chung](security.md#đọc-chung-trong-tenant) chỉ có hiệu lực trong giao dịch được API bật. Truy vấn catalog dưới đây cũng áp dụng cho 090.
+
+## Mốc đối chiếu đến 089
+
+Đã chạy [trình migration](../src/db/migrate.ts) hai lần trên PostgreSQL 17 trống ngày 25/12/2026. Với 53 tệp SQL, schema lake có **63 bảng**, **5 view** và **49 hàm** trong pg_proc. Cả 63 bảng đều bật và ép RLS. [Kiểm tra sẵn sàng](../src/runtime/config.ts) chỉ đối chiếu 30 bảng. Đối chiếu catalog trên từng môi trường trước khi bàn giao.
+
+| Nhóm | Bảng trong schema lake |
+|---|---|
+| Tài khoản và quyền | tenants, principals, invitations, workspaces, memberships, workspace_sources, source_grants, developer_access, developer_fields, developer_work, impact_disclosures |
+| Nguồn và đồng bộ | connections, local_connections, source_connections, sources, source_epochs, discovery, probes, actions, streams, sync_parts, sync_events, refresh_limits, run_history, reservations |
+| Nội dung và xuất bản | resources, resource_versions, resource_acl, revision_acl, field_objects, remote_objects, object_gc, heads, publications, outbox, aliases, declarations |
+| Tài liệu và phiên | documents, uploads, submissions, session_files, personal, snapshots |
+| Graph và tìm kiếm | graph_versions, graph_refs, graph_terms, graph_effects, graph_mappings, local_edges, projection_changes, label_index, lexemes, chunks, enrichment, embedding_jobs, vector_bindings |
+| Hạn mức và kiểm toán | quotas, usage_holds, postings, usage_outbox, system_meter, receipts, audit |
+
+Các view gồm `balances`, `candidate_inputs`, `current_vectors`, `embedding_inputs` và `graph_resolution`. Số hàm chỉ tính namespace lake. [Ghi nhận trên Native](native.md#khởi-động-trực-tiếp-trong-devbox) có thể khác với schema tạo mới. Kiểm tra phiên bản thực bằng truy vấn chỉ đọc sau.
+
+```sql
+SELECT count(*), max(version) FROM public.lake_migrations;
+SELECT extversion FROM pg_extension WHERE extname = 'vector';
+SELECT relkind, count(*), count(*) FILTER (WHERE relrowsecurity AND relforcerowsecurity) AS forced
+FROM pg_class WHERE relnamespace = 'lake'::regnamespace AND relkind IN ('r','p','v')
+GROUP BY relkind;
+SELECT count(*) FROM pg_proc WHERE pronamespace = 'lake'::regnamespace;
+```
+
+Trình migration sắp tên file, so khớp tên và checksum với public.lake_migrations rồi áp phần còn thiếu trong giao dịch có khóa. Giữ nguyên thứ tự và số đã phát hành, kể cả khoảng trống 062. Xem [bản đồ 078–089](phases/P8-P17-run.md) về project_slice, table_analysis, graph_effects, graph_window và chính sách quản lý mapping.
+
+[Đồng bộ](../src/sync/scan.ts) gom dữ liệu trong bộ nhớ và xuất bản theo partition. Đối chiếu coverage và checkpoint từng phần khi bị ngắt. [Publish](../src/publish/commit.ts) có thể tăng revision dù nội dung giữ nguyên. Đường [S3](../src/storage/s3.ts) cần kiểm tra rollback và object mồ côi. [Hiệu lực nội dung](../src/documents/validity.ts) được tính theo phần tài liệu khi đọc.
+
+## Mô hình khái niệm và tiêu chí thiết kế
+
+Các mục 1–6 dưới đây dùng tên logic của thiết kế ban đầu. Ví dụ, grants được triển khai qua source_grants và membership, vector qua vector_bindings, trạng thái công việc phân tán theo loại. Không dùng tên logic làm tên bảng SQL. Các yêu cầu staging và ranh giới I/O là mục tiêu cần kiểm chứng.
 
 ## 1. Quan hệ chính
 

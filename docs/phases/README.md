@@ -4,7 +4,9 @@ Sau P7, xem [hướng dẫn P8–P17](P8-P17-run.md).
 
 [Bộ tài liệu](../README.md) · [Đặc tả sản phẩm](../specification.md) · [Kiến trúc](../architecture.md) · [Hợp đồng API](../api.md)
 
-Đây là kế hoạch xây hệ thống mới từ cơ sở dữ liệu trống. Không có bước chuyển dữ liệu, khóa, tài khoản, chỉ mục hoặc trạng thái đồng bộ từ sản phẩm cũ. Các tệp mã, câu lệnh, kiểm thử và báo cáo bên dưới là **đầu ra dự kiến**. Tất cả các cổng nghiệm thu đều đang chờ thực hiện.
+Đây là kế hoạch xây hệ thống mới từ cơ sở dữ liệu trống. Không có bước chuyển dữ liệu, khóa, tài khoản, chỉ mục hoặc trạng thái đồng bộ từ sản phẩm cũ. Các tệp mã, câu lệnh, kiểm thử và báo cáo bên dưới là **đầu ra dự kiến**. Các checkbox ghi tiến độ nhiệm vụ tại từng thời điểm. Việc đóng cổng cần biên bản nghiệm thu riêng. [P8](P8.md) là kế hoạch vận hành và phát hành G8. Nhãn [P8–P17](P8-P17-run.md) trong bản nâng cấp Graph đánh số các nhóm thay đổi độc lập với G8.
+
+**Hồ sơ chạy theo mốc** · [P0–P1](P1-run.md) · [P2](P2-run.md) · [P3](P3-run.md) · [P4](P4-run.md) · [P5](P5-run.md) · [P6](P6-run.md) · [P7](P7-run.md). Xem [sổ tay kỹ thuật](../engineering.md) để chọn lệnh hiện hành.
 
 ## Lộ trình và mốc dùng được
 

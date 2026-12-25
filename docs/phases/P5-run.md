@@ -10,7 +10,7 @@ Chạy Docker Desktop với Linux containers. Từ thư mục gốc, đặt POST
 docker compose -p context-lake-p5 -f compose.yaml -f compose.verify.yaml run --rm verify
 ```
 
-Lệnh cài theo lockfile, kiểm tra kiểu, chạy migration hai lần, kiểm tra runtime bằng hai login riêng và chạy Vitest P0–P6. Container chỉ mount mã và tài liệu ở chế độ đọc, ghi kết quả vào artifacts. DB lake_test lắng nghe trên 127.0.0.1:55432. **Dữ liệu thử nằm trong tmpfs và mất khi dừng PostgreSQL.** Dừng bằng `docker compose -p context-lake-p5 stop postgres`. Không dùng DB này cho dữ liệu làm việc. Chạy riêng các bài hồi quy cũ trên máy có pnpm, Node và Python 3.10+ với jsonschema 4.x.
+Lệnh cài theo lockfile, kiểm tra kiểu, chạy migration hai lần, kiểm tra runtime bằng hai login riêng và chạy Vitest P0–P7 cùng tests/local-answer.test.ts. Container chỉ mount mã và tài liệu ở chế độ đọc, ghi kết quả vào artifacts. DB lake_test lắng nghe trên 127.0.0.1:55432. **Dữ liệu thử nằm trong tmpfs và mất khi dừng PostgreSQL.** Dừng bằng `docker compose -p context-lake-p5 stop postgres`. Không dùng DB này cho dữ liệu làm việc. Chạy riêng các bài hồi quy cũ trên máy có pnpm, Node và Python 3.10+ với jsonschema 4.x.
 
 ```powershell
 pnpm install --frozen-lockfile

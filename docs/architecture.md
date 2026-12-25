@@ -1,5 +1,13 @@
 # Kiến trúc hệ thống
 
+[Đọc graph chung](security.md#đọc-chung-trong-tenant) được bật theo giao dịch ở API, kể cả lần kiểm tra lại snapshot. Worker giữ chính sách xử lý riêng.
+
+## Phạm vi hiện tại
+
+[Sổ tay bàn giao](engineering.md) mô tả các tiến trình và module đang chạy. Bản cá nhân ghép API và Worker trong cùng tiến trình, dùng PostgreSQL và kho file riêng. Native chạy trên Linux, Docker dùng volume. Bản offline chạy trong trình duyệt. LLM cục bộ là tùy chọn. Khi chạy API và Worker riêng cần kiểm tra đường truy cập kho chung và quyền DB.
+
+Các phần sau là kiến trúc đích. Mã phân tích graph và chọn phạm vi ITSM còn phụ thuộc ServiceNow. [Hiệu lực tài liệu](../src/documents/validity.ts) và [hỏi đáp](../src/http/localAnswer.ts) có quy ước ngày theo Asia/Ho_Chi_Minh. Kiểm tra các giả định này khi mở rộng connector hoặc ngôn ngữ.
+
 [Chỉ mục](README.md) · [Đặc tả](specification.md) · [Quyết định sau rà soát](review.md)
 
 ## 1. Ranh giới và nguồn sự thật

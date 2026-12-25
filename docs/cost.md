@@ -1,5 +1,11 @@
 # Chi phí, hạn mức và đối soát
 
+Việc [đọc chung graph](security.md#đọc-chung-trong-tenant) không thay đổi cách tính hạn mức theo tenant và người dùng.
+
+## Hạn mức hiện có
+
+[Ledger](../src/usage/ledger.ts) theo dõi tokens, upload_bytes, publish_bytes và session_bytes qua usage_holds và postings. Đồng bộ còn dùng reservations riêng. Chưa thấy vòng Worker tự gọi reconcile cho khoản uncertain. Khi đối soát, kiểm tra cả hai luồng và thử riêng trường hợp parse lỗi hoặc xóa tệp. Không mặc định quota sẽ được hoàn. Các chính sách dưới đây mô tả mục tiêu.
+
 [Bộ tài liệu](README.md) · [Đặc tả](specification.md) · [Kiến trúc](architecture.md) · [Quyền dữ liệu](security.md)
 
 Mục tiêu là dự báo chi phí trước khi nhận việc và giải thích được từng khoản sau khi xử lý. Các ví dụ dùng đơn vị tài nguyên giả định. Chưa có bảng giá, định mức thương mại hay kết quả đo tải.

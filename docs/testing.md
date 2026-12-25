@@ -4,7 +4,7 @@ Xem [kết quả kiểm thử P8–P17](phases/P8-P17-run.md) và [benchmark Pos
 
 [Bộ tài liệu](README.md) · [Đặc tả FR01–FR18](specification.md) · [Hợp đồng API](api.md) · [Cổng nghiệm thu](phases/README.md)
 
-Đây là các ca thử cần xây và chạy. **Chưa có ca nào được xác nhận đạt qua tài liệu này.** Mỗi cổng yêu cầu chạy lại các ca trước đó có thể bị ảnh hưởng. Ca bị bỏ qua, thiếu môi trường hoặc chỉ chạy trên dữ liệu giao diện giả vẫn chưa có bằng chứng nghiệm thu.
+Đây là ma trận yêu cầu. Xem [các bước kiểm thử và giới hạn CI](engineering.md#kiểm-thử) và [biên bản từng giai đoạn](phases/README.md) để biết phạm vi đã chạy. Kết quả tự động chưa thay thế phê duyệt từng cổng. Mỗi cổng yêu cầu chạy lại các ca trước đó có thể bị ảnh hưởng. Ca bị bỏ qua, thiếu môi trường hoặc chỉ chạy trên dữ liệu giao diện giả vẫn chưa có bằng chứng nghiệm thu.
 
 ## Dữ liệu và môi trường
 

@@ -1,4 +1,4 @@
-# P8–P17 · Hướng dẫn sử dụng và vận hành bản nâng cấp
+# Đồ thị và hỏi đáp với AI
 
 [Chỉ mục](../README.md) · [Khởi động cục bộ](P6-run.md) · [Đánh giá kỹ thuật](../graph-retrieval-review.md)
 
@@ -60,7 +60,7 @@ Giao diện duyệt tối đa 12 trang cạnh liên quan và kiểm tra mã cùn
 1. Trước lần khởi động áp dụng thay đổi, sao lưu PostgreSQL cùng kho tệp và cấu hình tương ứng. Giữ nguyên mật khẩu DB. Dự trù thời gian tạo chỉ mục và điền dữ liệu hiện có. Khởi động lại sẽ làm hết hiệu lực liên kết đăng nhập cũ.
 2. Khi sẵn sàng, chạy `pnpm local` theo [hướng dẫn P6](P6-run.md). Trình khởi chạy áp dụng migration theo thứ tự trong giao dịch. Nếu gặp `migration_drift`, đối chiếu phiên bản và checksum với bản đã triển khai trước khi thử lại. Giữ nguyên lịch sử migration.
 3. Kiểm tra `curl.exe http://127.0.0.1:8787/ready`. Mở liên kết đăng nhập mới, phân giải lại ngữ cảnh, thử tìm một ID đã biết, mở một cạnh và đối chiếu trích dẫn. Không ghi liên kết đăng nhập vào nhật ký.
-4. Nếu cần quay lui sau khi đã nâng cấp, phục hồi bản sao đồng bộ với mã ứng dụng cũ. Các kiểm thử bên dưới chạy trên dữ liệu cách ly. Chưa nâng cấp cơ sở dữ liệu cá nhân trong đợt này.
+4. Nếu cần quay lui sau khi đã nâng cấp, phục hồi bản sao đồng bộ với mã ứng dụng cũ. Các kiểm thử bên dưới chạy trên dữ liệu cách ly. Kiểm tra [phiên bản schema](../data-model.md) trên từng DB cá nhân.
 
 | Migration | Tác dụng |
 | --- | --- |
@@ -71,10 +71,17 @@ Giao diện duyệt tối đa 12 trang cạnh liên quan và kiểm tra mã cùn
 | [082](../../db/migrations/082_targeted_reads.sql) | Thu hẹp ứng viên từ khóa và đọc theo ID |
 | [083](../../db/migrations/083_graph_window.sql) | Thu hẹp phạm vi duyệt theo các nút đang xét |
 | [084](../../db/migrations/084_search_windows.sql) | Lập chỉ mục nhãn và phân trang theo UUID |
+| [085](../../db/migrations/085_graph_focus.sql) | Bổ sung project_slice và thu hẹp graph_window |
+| [086](../../db/migrations/086_table_analysis.sql) | Phân tích theo bảng bằng table_analysis |
+| [087](../../db/migrations/087_focused_analysis.sql) | Thêm graph_effects, focused_analysis và cập nhật table_analysis |
+| [088](../../db/migrations/088_pinned_window.sql) | Cập nhật graph_window theo phiên bản đã chốt |
+| [089](../../db/migrations/089_mapping_management.sql) | Giới hạn quyền quản lý mapping trên tài liệu của quản trị viên sở hữu |
+
+Ngày 25/12/2026, [hợp đồng](../contracts/README.md) có 98 thao tác HTTP, 5 tool MCP qua HTTP và 11 tool Copilot qua stdio. Xem [hướng dẫn nâng cấp structure-v6](../graph.md) và [phân tích độ phủ](../graph-analysis-review.md). Các số đo dưới đây thuộc lần chạy trước.
 
 ## Kết quả xác minh ngày 21/12/2026
 
-Bộ kiểm thử Linux qua Docker đạt 248/248 trên 44 tệp. Kiểm thử trình duyệt đạt 9/9 khi bật Qwen cục bộ. Hợp đồng gồm 95 thao tác HTTP và 5 công cụ MCP. [Báo cáo đo](../benchmark.md) tách thời gian tạo ngữ cảnh lần đầu khỏi lần phân giải lại. Chưa đo tải đồng thời ở quy mô lớn, độ chính xác trên bộ câu hỏi doanh nghiệp, FPS thực tế hoặc đồng bộ trực tiếp với ServiceNow trong đợt này.
+Bộ kiểm thử Linux qua Docker đạt 248/248 trên 44 tệp. Kiểm thử trình duyệt đạt 9/9 khi bật Qwen cục bộ. Hợp đồng tại thời điểm đó gồm 95 thao tác HTTP và 5 công cụ MCP. [Báo cáo đo](../benchmark.md) tách thời gian tạo ngữ cảnh lần đầu khỏi lần phân giải lại. Chưa đo tải đồng thời ở quy mô lớn, độ chính xác trên bộ câu hỏi doanh nghiệp, FPS thực tế hoặc đồng bộ trực tiếp với ServiceNow trong đợt này.
 
 Chạy các kiểm tra sau từ thư mục gốc khi có đủ phụ thuộc. Hai dòng cuối bật kiểm thử trình duyệt với mô hình cục bộ trong môi trường thử nghiệm.
 

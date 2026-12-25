@@ -1,4 +1,4 @@
-# P6 · Chạy Context Lake trên máy cá nhân
+# Chạy Context Lake bằng Docker
 
 [Phạm vi P6](P6.md) · [Thử nghiệm P5](P5-run.md) · [Hợp đồng API](../api.md) · [Tiêu chí G6](../testing.md)
 
@@ -6,7 +6,7 @@ Xem thêm [cách dùng Graph, hỏi AI và nâng cấp P8–P17](P8-P17-run.md).
 
 ## Mở ứng dụng
 
-Cần Docker Desktop chạy Linux containers, Node 24.19.0 và pnpm 10.33.4. Đặt POSTGRES_PASSWORD đủ mạnh trong .env tại gốc dự án. Giữ nguyên giá trị nếu đã khởi tạo DB. Không cần cài PostgreSQL trên Windows.
+Cần Docker Desktop chạy Linux containers, Node 24.19.0 và pnpm 10.33.4. Đặt POSTGRES_PASSWORD đủ mạnh trong .env tại gốc dự án. Giữ nguyên giá trị nếu đã khởi tạo DB. Khi đổi LAKE_PORT, sửa cổng trong link do scripts/login.ts in ra cho khớp cổng host, giữ nguyên fragment. Không cần cài PostgreSQL trên Windows.
 
 ```powershell
 pnpm local
@@ -34,6 +34,27 @@ Máy chủ kiểm tra quyền trên từng truy vấn. Tab kiểm tra lại phi�
 
 Đợi **E5 · Sẵn sàng** rồi mở **Đồ thị** để tìm theo ý nghĩa. Kết quả kết hợp ID, bí danh, từ khóa và độ tương đồng cosine. Câu hỏi trên 416 token chỉ dùng các nhánh tra cứu văn bản. Xem trạng thái xử lý ở thư viện hoặc mục Công việc. Không có dịch vụ embedding bên ngoài.
 
+## Hỏi đáp trong Docker
+
+Chọn **Tài liệu riêng → Tải tệp lên**. Đợi tài liệu được xuất bản, chọn **Đồ thị** ở dòng tài liệu rồi bấm **Hỏi AI** ở góc trên bên phải. Chat tra cứu trong phạm vi được chọn. Khi chưa có nguồn, ô nhập bị khóa. Câu trả lời được đối chiếu với một trích đoạn và có thể vẫn thiếu ngữ cảnh. Bấm trích dẫn để kiểm tra.
+
+Để dùng llama.cpp, đặt [Qwen3-0.6B-Q8_0.gguf](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/tree/main) trong `artifacts/models/`, đặt `COMPOSE_PROFILES=llama` và `LAKE_CHAT=llama` trong `.env` rồi chạy `pnpm local`. Dịch vụ mô hình chỉ có trong mạng Docker của dự án. Kiểm tra bằng `docker compose -p lake-personal -f compose.local.yaml exec app node scripts/compare-chat.ts`. Để đổi sang Ollama, bỏ `COMPOSE_PROFILES=llama` và dùng cấu hình phía dưới.
+
+Trong **Khám phá**, chọn **Xếp theo hướng liên kết** để xếp lại quanh nút đang chọn. **Hỏi AI** tìm trong phạm vi hiện tại. **Hỏi AI về nút này** chỉ lấy trích đoạn từ nút đó. **Quan hệ trực tiếp** đọc graph một bước, dùng được cả khi tắt mô hình. Chọn tên nguồn trong câu trả lời để mở nút. Lịch sử chat chỉ tồn tại trong màn hình hiện tại.
+
+Mặc định phần sinh câu trả lời tắt. Chỉ chủ môi trường cá nhân có thể bật Qwen3 0.6B. Kiểm tra trước dung lượng đĩa cho cả image Ollama, mô hình, cache và cơ sở dữ liệu. Nếu đủ chỗ, đặt `LAKE_CHAT=ollama` trong `.env` rồi chạy từ thư mục dự án đã thiết lập theo hướng dẫn P6.
+
+```sh
+docker compose -p lake-personal -f compose.local.yaml --profile ai up -d --wait
+docker compose -p lake-personal -f compose.local.yaml exec ollama ollama pull qwen3:0.6b
+docker compose -p lake-personal -f compose.local.yaml exec app node scripts/compare-chat.ts
+pnpm local:login
+```
+
+Phép thử dùng câu hỏi giả lập với và không có bằng chứng để kiểm tra riêng bước tổng hợp. Lần đầu có thể gồm thời gian nạp mô hình. Phép thử chưa đo chất lượng tìm kiếm trên dữ liệu công ty. Hệ thống kiểm tra đoạn trích có trong nguồn được gửi lên, nhưng AI vẫn có thể diễn giải sai. Đối chiếu nguồn trước khi sử dụng câu trả lời.
+
+Trên devbox cá nhân, giữ cổng web ở loopback và dùng chuyển tiếp cổng được công ty cho phép. Cấu hình này không mở cổng Ollama ra host và không dành cho máy chủ dùng chung nhiều người. Để tắt, đặt `LAKE_CHAT=off`, chạy lại `pnpm local` và dừng dịch vụ `ollama` trong cùng dự án Docker.
+
 ## Dữ liệu và vòng đời
 
 `pnpm local:stop` dừng project lake-personal. `pnpm local` mở lại. PostgreSQL 17 với pgvector 0.8.1 lưu DB lake_local trong volume database. Volume objects chứa dữ liệu tệp. Sao lưu đồng bộ cả hai trước khi di chuyển máy. Không dùng down -v hoặc xóa volume cho lake-personal. PostgreSQL không công bố cổng ra máy chủ. Khi mã backend thay đổi, dùng `docker compose -p lake-personal -f compose.local.yaml restart app` rồi `pnpm local`. Mỗi lần khởi động kiểm tra checksum migration và tạo khóa đăng nhập mới.
@@ -42,13 +63,13 @@ Máy chủ kiểm tra quyền trên từng truy vấn. Tab kiểm tra lại phi�
 
 ## Nguồn ngoài
 
-**Lưu ý khi nâng cấp P7.** Nguồn ServiceNow cần thêm quyết định quyền cá nhân trước khi đọc nội dung và lập chỉ mục model, kể cả trên máy cá nhân. Xem [hướng dẫn P7](P7-run.md).
+**Từ migration 090**, nguồn đã duyệt và gắn vào workspace chung được [đọc chung trong tenant](../security.md#đọc-chung-trong-tenant). Xác minh PDI cá nhân vẫn dùng cho các chức năng riêng và có thể cần cho Worker E5.
 
 ### ITSM Core
 
 Sau khi lưu kết nối ServiceNow, chọn **ITSM Core** trên dòng kết nối để dùng phạm vi cấu hình và cho phép đọc điều kiện, mã nguồn. Sau đó kiểm tra, khám phá và duyệt đồng bộ. Nếu đã có nguồn, duyệt lại phạm vi nguồn đó. Khi cập nhật thông tin đăng nhập, kết nối giữ phạm vi ITSM Core.
 
-Phạm vi gồm `task`, `incident`, `incident_task`, `problem`, `problem_task`, `change_request`, `change_task`, `sc_request`, `sc_req_item` và `sc_task`. Hệ thống đọc định nghĩa, trường và các rule liên quan qua 17 nhóm cấu hình. Nội dung phiếu nằm ngoài phạm vi. Mã và điều kiện được phân tích tĩnh trên máy này. Quyền đọc trên instance, bộ lọc dữ liệu nhạy cảm và tên được tạo lúc chạy có thể giới hạn các quan hệ tìm được.
+Phạm vi gồm `task`, `incident`, `incident_task`, `problem`, `problem_task`, `change_request`, `change_task`, `sc_request`, `sc_req_item` và `sc_task`. Hệ thống đọc định nghĩa, trường và các rule liên quan qua [18 nhóm cấu hình](../connectors/servicenow.md), gồm sys_choice. Nội dung phiếu nằm ngoài phạm vi. Mã và điều kiện được phân tích tĩnh trên máy này. Quyền đọc trên instance, bộ lọc dữ liệu nhạy cảm và tên được tạo lúc chạy có thể giới hạn các quan hệ tìm được.
 
 Ở **Nguồn dữ liệu**, theo dõi số nhóm đã xuất bản, đối tượng, đoạn dữ liệu và lượt tạo vector E5. Nhiều đoạn có thể dùng chung một vector. Đồ thị dùng được khi dữ liệu được xuất bản. Chọn tên bảng, ví dụ **incident**, rồi chọn **Mở rộng** hoặc **Tác động**. Tìm kiếm ngữ nghĩa cần đợi chỉ mục hoàn tất.
 
@@ -59,7 +80,7 @@ Chủ ứng dụng có thể thêm trực tiếp từng kết nối DEV và TEST
 1. Vào **Nguồn dữ liệu → Thêm kết nối**. Đặt tên DEV hoặc TEST và nhập địa chỉ gốc HTTPS của instance, bỏ đường dẫn sau tên miền.
 2. Chọn **Basic Auth** cho PDI dạng `https://dev12345.service-now.com` và nhập tài khoản có quyền đọc Table API. Với **OAuth 2.0 · Client Credentials**, nhập Client ID và Client Secret của ứng dụng đã được cấp quyền trên instance. Chỉ hỗ trợ tên miền một cấp dưới service-now.com với IPv4 công khai.
 3. Bắt đầu với `sys_db_object` để lấy danh sách bảng. Chọn thêm `sys_dictionary` nếu cần metadata trường. Mặc định không đọc mã nguồn hoặc điều kiện. **Kiểm tra và lưu** đọc thử tối đa một dòng mỗi bảng. Bảng rỗng, thiếu trường bắt buộc hoặc không được cấp quyền sẽ bị bỏ qua. Cần ít nhất một bảng đọc được.
-4. Trên dòng kết nối, chọn **Kiểm tra → Khám phá**. Chọn không gian, các bảng và trường cần đồng bộ, sau đó **Xem dự toán**. Giữ chọn **Cấp quyền đọc cho tôi trong không gian này** nếu muốn xem đồ thị. Chọn **Duyệt và đồng bộ** để bắt đầu.
+4. Trên dòng kết nối, chọn **Kiểm tra → Khám phá**. Chọn không gian, các bảng và trường cần đồng bộ, sau đó **Xem dự toán**. Kiểm tra dữ liệu có thể chia sẻ cho mọi tài khoản trong tenant. Chọn **Duyệt và đồng bộ** để bắt đầu.
 5. Xem tiến độ ở **Công việc**. Khi đã xuất bản, chọn đúng không gian rồi mở **Nguồn dữ liệu → Đồ thị** trên dòng nguồn. Lặp lại với instance còn lại.
 
 Thông tin đăng nhập được mã hóa bằng AES-256-GCM trong PostgreSQL. Khóa nằm tại `/private/servicenow.key` trong volume objects. Bảo vệ cả hai bản sao lưu. Người kiểm soát Docker có thể đọc cả khóa và dữ liệu. Cấu hình đọc có hiệu lực 30 ngày. Khi gần hết hạn, đổi thông tin đăng nhập hoặc đổi IP máy chủ, chọn **Cập nhật**, nhập lại thông tin và kiểm tra, duyệt lại phạm vi. **Ngắt kết nối** xóa cấu hình đăng nhập đang dùng và dừng đồng bộ, giữ dữ liệu đã xuất bản.
@@ -87,6 +108,6 @@ docker compose -p context-lake-p5 -f compose.yaml -f compose.verify.yaml run --r
 pnpm e2e
 ```
 
-Lệnh Docker chạy kiểm tra kiểu, migration hai lần, runtime và Vitest P0–P6 với lake_test dùng tmpfs. Lệnh e2e tạo project Docker ngẫu nhiên ở cổng 8788. Cấu hình compose.e2e.yaml đặt PostgreSQL thử, thư viện tệp thử và cache cài gói trên tmpfs. Không dùng cấu hình này cho dữ liệu cá nhân. Playwright dùng Chrome trên Windows hoặc Chromium trên Linux rồi dọn môi trường thử. Trên Linux cài trình duyệt bằng `pnpm exec playwright install --with-deps chromium`.
+Lệnh Docker chạy kiểm tra kiểu, migration hai lần, runtime và Vitest P0–P7 cùng tests/local-answer.test.ts với lake_test dùng tmpfs. Lệnh e2e tạo project Docker ngẫu nhiên ở cổng 8788. Cấu hình compose.e2e.yaml đặt PostgreSQL thử, thư viện tệp thử và cache cài gói trên tmpfs. Không dùng cấu hình này cho dữ liệu cá nhân. Playwright dùng Chrome trên Windows hoặc Chromium trên Linux rồi dọn môi trường thử. Trên Linux cài trình duyệt bằng `pnpm exec playwright install --with-deps chromium`.
 
 Xem artifacts/p6/results.json, parity.json, trace.json và ảnh PNG. Trace chỉ lưu actor giả, đường dẫn, phương thức và trạng thái HTTP. Bộ thử dùng PostgreSQL, worker, API và trình duyệt thật với dữ liệu mẫu, hai người dùng và một quản trị viên. Nguồn ServiceNow thử dùng adapter ngoại tuyến đi qua bước publish. Chưa nghiệm thu độc lập trên DEV và TEST thật, chưa đo tải production hoặc bật embedding có phí. Những thao tác ngoài phạm vi P6 trong OpenAPI như collections, submissions và ngân sách không thuộc bản này.

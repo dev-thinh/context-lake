@@ -1,5 +1,7 @@
 # SDK connector v1 và hợp đồng công việc
 
+[Hợp đồng job](../contracts/README.md) dùng để kiểm tra fixture và tương thích định dạng. [Dispatcher](../../src/runtime/dispatch.ts) gọi probe, scan và inbox trực tiếp. Kiểm tra capability trong adapter trước khi áp dụng quy trình SDK dự kiến.
+
 [Tiếp nhận](../ingestion.md) · [Quản lý](management.md) · [ServiceNow](servicenow.md) · [JSON Schema cho job](../contracts/jobs.schema.json)
 
 P1 định nghĩa kiểu, bộ kiểm tra dữ liệu khi chạy, registry và provider giả lập dùng trong test. P2 điều phối qua SDK. P3 đăng ký File và ServiceNow. Cài mới chỉ có mô tả khả năng, chưa có connection, source hay nội dung. Mọi ví dụ dùng ID rút gọn. SDK nội bộ dùng camelCase, JSON liên tiến trình và REST dùng snake_case. Bộ chuyển đổi tên trường phải tường minh, giữ nguyên khóa metadata của provider.
