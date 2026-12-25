@@ -185,12 +185,12 @@ export async function explorer(root, ctx, view) {
   if (!sources.length) scopePanel.append(el('p', 'muted', 'Chưa có nguồn trong phạm vi hiện tại.'))
   if (blocked.length)
     scopePanel.append(
-      el('small', 'section', 'Cần xác minh'),
+      el('small', 'section', 'Nguồn chưa sẵn sàng'),
       ...blocked.map((s) =>
         box(
           'scope-entry locked',
           icon('lock'),
-          box('grow', el('b', '', s.name), el('small', '', 'ServiceNow · Chưa có quyền đọc')),
+          box('grow', el('b', '', s.name), el('small', '', 'ServiceNow · Nguồn bị chặn')),
         ),
       ),
     )
@@ -1019,16 +1019,16 @@ export async function explorer(root, ctx, view) {
             box('step', icon('network')),
           ),
           el('small', 'section', 'ServiceNow'),
-          el('h2', '', 'Cần xác minh quyền đọc'),
+          el('h2', '', 'Nguồn chưa sẵn sàng'),
           el(
             'p',
             '',
-            'Mở Nguồn dữ liệu để xác minh quyền đọc PDI hoặc liên hệ chủ nguồn để xác minh tài khoản developer.',
+            'Mở Nguồn dữ liệu để kiểm tra kết nối và trạng thái đồng bộ hoặc liên hệ chủ nguồn.',
           ),
           box(
             'row',
             btn('Kiểm tra nguồn', 'database', () => navigate('sources'), 'primary'),
-            btn('Tải lại quyền', 'refresh-cw', ctx.reloadScope),
+            btn('Tải lại nguồn', 'refresh-cw', ctx.reloadScope),
           ),
           btn('Tải tài liệu riêng lên', 'upload', () => navigate('documents'), 'bare'),
         ),
@@ -1289,7 +1289,7 @@ export async function explorer(root, ctx, view) {
       if (groups.some(g => !g.totals))
         content.append(btn('Tải thống kê quan hệ', 'network', loadStats, 'bare'))
       if (warning(data)) content.append(el('small', '', warning(data)))
-      if (blocked.length) content.append(btn('Xác minh quyền đọc · ' + blocked.length + ' nguồn', 'lock', () => navigate('sources'), 'bare'))
+      if (blocked.length) content.append(btn('Kiểm tra nguồn · ' + blocked.length + ' nguồn', 'lock', () => navigate('sources'), 'bare'))
       for (const group of groups) {
         const bar = el('span')
         bar.style.width = (100 * group.count) / (groups[0].count || 1) + '%'
@@ -2165,7 +2165,7 @@ export function assistant({ post, signal, sources, personalIds = [], serviceIds,
   async function answerField(intent, answer, reply) {
     const ids = sources.filter(s => serviceIds.includes(s.source_id)).map(s => s.source_id)
     if (!ids.length) {
-      answer.textContent = 'Chưa có nguồn ServiceNow trong phạm vi đọc. Chọn nguồn chứa bảng ' + intent.table + ' hoặc xác minh quyền đọc.'
+      answer.textContent = 'Chưa có nguồn ServiceNow trong phạm vi đọc. Chọn nguồn chứa bảng ' + intent.table + ' hoặc kiểm tra kết nối.'
       reply.append(btn('Chọn nguồn', 'settings-2', pick), btn('Nguồn dữ liệu', 'database', manageSources))
       return
     }

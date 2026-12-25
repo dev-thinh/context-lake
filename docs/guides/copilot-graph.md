@@ -42,7 +42,7 @@ Khi xuất bản, PostgreSQL lưu phiên bản, tham chiếu, thuật ngữ và 
 
 ## Giới hạn và xử lý lỗi
 
-- `CHECK_SOURCE_AND_PDI_ACCESS` yêu cầu kiểm tra trạng thái nguồn và kết nối. Coverage complete chỉ mô tả độ phủ của bản đã lưu.
+- `CHECK_SOURCE_STATUS` yêu cầu kiểm tra trạng thái nguồn và kết nối. Coverage complete chỉ mô tả độ phủ của bản đã lưu.
 - Với `SELECT_SOURCE_AND_WORKSPACE`, chọn đúng `workspace_id` và `source_id` từ danh mục. Nếu gặp `SOURCE_NOT_FOUND`, kiểm tra quyền đọc và nguồn đã chọn.
 - Với `SNAPSHOT_EXPIRED`, gọi lại `lake_open`. Với `TABLE_UNRESOLVED` hoặc `FIELD_UNRESOLVED`, kiểm tra tên kỹ thuật, bảng cha và phạm vi đồng bộ trước khi kết luận.
 - MCP chạy qua `docker exec -i lake-personal-app-1 node scripts/copilot-mcp.ts`, dùng danh tính chủ ứng dụng cá nhân trong container. Cấu hình không chứa khóa đăng nhập. Chỉ bật trên máy cá nhân và workspace đáng tin cậy.

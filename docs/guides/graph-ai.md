@@ -76,6 +76,7 @@ Giao diện duyệt tối đa 12 trang cạnh liên quan và kiểm tra mã cùn
 | [087](../../db/migrations/087_focused_analysis.sql) | Thêm graph_effects, focused_analysis và cập nhật table_analysis |
 | [088](../../db/migrations/088_pinned_window.sql) | Cập nhật graph_window theo phiên bản đã chốt |
 | [089](../../db/migrations/089_mapping_management.sql) | Giới hạn quyền quản lý mapping trên tài liệu của quản trị viên sở hữu |
+| [090](../../db/migrations/090_shared_graph.sql) | Đọc Graph đã xuất bản trong tenant mà không cần xác minh PDI cá nhân |
 
 Ngày 25/12/2026, [hợp đồng](../contracts/README.md) có 98 thao tác HTTP, 5 tool MCP qua HTTP và 11 tool Copilot qua stdio. Xem [hướng dẫn nâng cấp structure-v6](../engineering/graph.md) và [phân tích độ phủ](../archive/graph-analysis-review.md). Các số đo dưới đây thuộc lần chạy trước.
 

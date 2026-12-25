@@ -89,14 +89,9 @@ Cấu hình thủ công có sẵn trong `/private/servicenow.json` và `/private
 
 - Chế độ cached đọc bản đã xuất bản khi quyền còn hợp lệ. bounded từ chối dữ liệu quá tuổi và có thể xếp việc làm mới nếu có quyền sync. verify_source chỉ xác minh trực tiếp phạm vi tệp cục bộ. Adapter ServiceNow hiện khai báo verify=false.
 
-### Khi không xác minh được quyền đọc PDI
+### Khi nguồn bị chặn
 
-1. Mở **Nguồn dữ liệu**. Nếu kết nối hết hạn, chọn **Kiểm tra** ở dòng kết nối tương ứng, đợi thành công rồi tải lại danh sách. Kết nối được xác minh trong một ngày. Khi cấu hình và phạm vi giữ nguyên, không cần tạo nguồn mới.
-2. Chọn **Xác minh quyền đọc** ở dòng nguồn đã xuất bản. Kiểm tra đúng địa chỉ instance và nhập tài khoản PDI ngay trong biểu mẫu. Mật khẩu cá nhân chỉ dùng cho lần kiểm tra này. Quyền cá nhân có hiệu lực tối đa 30 phút, có thể kết thúc sớm hơn khi phiên hoặc xác minh kết nối hết hạn.
-3. Nếu nguồn đang đồng bộ, giữ biểu mẫu mở và đợi nút **Xác minh** bật lại. Khi phát sinh xung đột phiên bản, kiểm tra địa chỉ PDI và nhập lại mật khẩu trên biểu mẫu. Không cần chạy lại đồng bộ. Nếu địa chỉ đã đổi, đóng biểu mẫu và mở lại để kiểm tra địa chỉ mới.
-4. Nếu biểu mẫu vẫn không mở, kiểm tra nguồn đang hoạt động, đồng bộ không bị tạm dừng, phạm vi kết nối còn khớp và quyền đọc còn hạn. Nếu xác minh trả về 0 bản ghi, kiểm tra quyền tài khoản với các trường đã chọn và phiên bản đã đồng bộ. Mở **Công việc** để xem lỗi đồng bộ gần nhất.
-
-Khi số phiên bản nguồn thay đổi trong lúc xác minh, máy chủ đối chiếu lại bản xuất bản mới nhất. Chỉ các bản ghi giữ nguyên ID, phiên bản và mã phiên bản từ ServiceNow mới được giữ quyền đã xác minh. Thay đổi cấu hình, phạm vi hay epoch yêu cầu xác minh lại.
+Mở **Nguồn dữ liệu** và kiểm tra trạng thái đồng bộ. Nếu kết nối hết hạn, chủ nguồn chọn **Kiểm tra** trên dòng kết nối. Tải lại nguồn rồi chọn **Đồ thị**. Người đọc không cần nhập tài khoản PDI cá nhân.
 
 ## API và kiểm chứng
 

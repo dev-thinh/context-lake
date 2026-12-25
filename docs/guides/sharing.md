@@ -8,17 +8,7 @@
 2. Khi có quyền, chọn **Mở bảng ITSM** để đổi bảng trên nguồn ITSM Core đang xem. Với nhiều nguồn, vào **Nguồn dữ liệu** và chọn bảng thuộc đúng instance. Di chuột hoặc dùng Tab để làm nổi quan hệ. Chuyển sang **Danh sách** khi sơ đồ quá dày.
 3. Chọn đối tượng để mở chi tiết. **Mở rộng** thêm quan hệ. **Tác động** hiển thị riêng các phụ thuộc theo kiểu thay đổi, trong phạm vi được phép. Dùng **Quay lại** để phục hồi đồ thị trước đó.
 4. Khi lớp cá nhân được bật, chọn **Update Set → So sánh Update Set** trên đối tượng ServiceNow. Chỉ hiện bản ghi được xác minh. **Riêng tư** dẫn tới ghi chú. **Ngữ cảnh riêng** quản lý bộ sưu tập, tùy chọn và tệp phiên. Xem [Hỏi AI cục bộ](graph-ai.md) để cấu hình mô hình.
-5. Từ migration 090, [graph chung](../engineering/security.md#đọc-chung-trong-tenant) không cần xác minh PDI cá nhân. Nếu nguồn bị chặn, kiểm tra kết nối. Các bước dưới đây dành cho chức năng xác minh cá nhân.
-
-### Xác minh quyền đọc trên PDI cá nhân
-
-Trong **Nguồn dữ liệu**, chủ môi trường cá nhân chọn **Xác minh quyền đọc** ở dòng nguồn đã xuất bản. Kiểm tra đúng địa chỉ PDI trước khi nhập tên đăng nhập và mật khẩu ServiceNow vào hộp thoại. Dùng tên đăng nhập chính xác, kể cả chữ hoa và chữ thường. Khi hoàn tất, chọn **Đồ thị → Hỏi AI**.
-
-Tính năng chỉ dùng cho PDI dạng `https://dev12345.service-now.com` cho phép Basic Auth qua HTTPS. Kết nối phải còn hiệu lực và chủ môi trường phải có quyền đọc nguồn trong không gian làm việc. Bộ xác minh dùng tài khoản vừa nhập để đọc danh tính hiện tại qua `sys_user` và đối chiếu bản ghi theo lô 50 ID. Ứng dụng không lưu mật khẩu xác minh. Bản ghi bị ẩn, thiếu trường hoặc khác phiên bản bị bỏ qua. Xác nhận có hiệu lực tối đa 30 phút, giới hạn bởi hạn kết nối và phiên đăng nhập. Không cấp quyền xem lịch sử hay so sánh. Khi nguồn có phiên bản mới, xác minh lại để xem bản ghi thay đổi.
-
-Nếu PDI không cho phép đọc thông tin tài khoản hiện tại hoặc yêu cầu phương thức đăng nhập khác, dùng quy trình xác minh của chủ nguồn. Không tắt MFA hoặc thay đổi ACL để chạy tính năng này.
-
-Khi nghiệm thu UI, thử cả nguồn bị chặn và nguồn có quyết định còn hiệu lực. Nguồn bị chặn không có nút mở bảng. Kiểm tra chuyển bảng, đóng mở khung ngữ cảnh, lưu góc nhìn, quay lại sau phân tích và thu hồi giữa phiên ở cả desktop lẫn điện thoại.
+5. Từ migration 090, [graph chung](../engineering/security.md#đọc-chung-trong-tenant) không cần xác minh PDI cá nhân. Nếu nguồn bị chặn, kiểm tra kết nối. Chọn **Nguồn dữ liệu → Đồ thị** để mở trực tiếp bản đã xuất bản.
 
 ## Phạm vi kiểm chứng
 

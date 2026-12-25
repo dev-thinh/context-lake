@@ -1141,76 +1141,6 @@ export async function renderConsole(page, root, ctx) {
       },
     )
   }
-  async function verifyPersonal(source) {
-    const path = '/local/pdi/' + source.source_id
-    const syncing = async () => {
-      const runs = await read('/operations?source_id=' + encodeURIComponent(source.source_id))
-      return busy(runs.items.find(job => job.source_id === source.source_id)?.state)
-    }
-    const { origin } = await read(path).catch(err => {
-      if (err.code === 'UNSUPPORTED_CAPABILITY') throw Error('Chỉ hỗ trợ PDI cá nhân. Liên hệ chủ nguồn để xác minh instance khác.')
-      if (err.code === 'AUTHZ_UNAVAILABLE') throw Error('Chọn Kiểm tra ở dòng kết nối ServiceNow. Khi kết nối hợp lệ, chọn lại Xác minh quyền đọc. Nếu vẫn lỗi, kiểm tra quyền nguồn và trạng thái đồng bộ.')
-      throw err
-    })
-    const user = input('Tên đăng nhập PDI')
-    const secret = input('Mật khẩu PDI', 'password')
-    user.required = secret.required = true
-    secret.autocomplete = 'off'
-    const progress = note('')
-    progress.setAttribute('role', 'status')
-    const waitNotice = 'Nguồn đang đồng bộ. Khi đồng bộ xong, bạn có thể xác minh ngay tại đây.'
-    const d = modal('Xác minh quyền đọc', stack(
-      strong(source.name), note(origin),
-      note('Đăng nhập bằng tài khoản cá nhân của PDI này. Mật khẩu chỉ dùng trong lần kiểm tra này.'),
-      field('Tên đăng nhập PDI', user), field('Mật khẩu PDI', secret),
-      note('Chỉ mở bản ghi khớp phiên bản đã đồng bộ, tối đa 30 phút. Xác minh lại sẽ thay quyền cá nhân trước đó.'),
-      progress,
-    ), 'Xác minh', async d => {
-      const payload = { origin, identifier: user.value.trim(), secret: secret.value }
-      secret.value = ''
-      progress.textContent = 'Đang đối chiếu dữ liệu với ServiceNow…'
-      try {
-        if (await syncing()) throw Error(waitNotice)
-        if (!d.open) return false
-        const result = await write(path, payload)
-        d.close()
-        await done(result.readable
-          ? 'Đã xác minh ' + result.readable + ' bản ghi đến ' + new Date(result.valid_until).toLocaleTimeString('vi-VN')
-          : 'Không có bản ghi nào khớp. Kiểm tra quyền đọc và phiên bản dữ liệu.')
-      } catch (err) {
-        if (err.code === 'VERSION_CONFLICT' || err.code === 'IDEMPOTENCY_CONFLICT') {
-          const latest = await read(path)
-          if (latest.origin !== origin)
-            throw Error('Địa chỉ PDI đã thay đổi. Đóng cửa sổ và mở lại để kiểm tra địa chỉ mới.')
-          throw Error('Nguồn vừa cập nhật trong lúc xác minh. Nhập lại mật khẩu và chọn Xác minh tại đây.')
-        }
-        if (err.code === 'VERIFICATION_BUSY')
-          throw Error('Cơ sở dữ liệu đang bận. Chưa lưu được quyền đọc. Vui lòng thử lại sau ít phút.')
-        if (err.code === 'SN_ACCESS_DENIED')
-          throw Error('Không xác nhận được tài khoản PDI. Kiểm tra quyền đọc thông tin tài khoản của chính bạn.')
-        throw err
-      } finally {
-        payload.secret = ''
-        progress.textContent = ''
-      }
-    })
-    const submit = d.querySelector('.cl-footer button:last-child')
-    async function waitForSync() {
-      submit.disabled = true
-      try {
-        while (d.open && await syncing()) {
-          progress.textContent = waitNotice
-          await new Promise(resolve => setTimeout(resolve, 3000))
-        }
-        if (d.open) progress.textContent = ''
-      } catch {
-        if (d.open) progress.textContent = 'Chưa đọc được trạng thái đồng bộ. Thử lại khi kết nối ổn định.'
-      } finally {
-        if (d.open) submit.disabled = false
-      }
-    }
-    await waitForSync()
-  }
   const sourcePermissions = grants => (s, action) =>
       grants.some(
         (g) =>
@@ -1348,22 +1278,18 @@ export async function renderConsole(page, root, ctx) {
         !connectors.some((c) => c.enabled) &&
         block(
           'cl-warning',
-          'Chưa cấu hình máy chủ ServiceNow được phép. Xem hướng dẫn P6-run.md để bật kết nối. Bạn vẫn có thể tải tệp riêng.',
+          'Chưa cấu hình máy chủ ServiceNow được phép. Xem hướng dẫn docs/guides/docker.md để bật kết nối. Bạn vẫn có thể tải tệp riêng.',
         ),
       shared.some((s) => s.status === 'blocked') &&
         block(
           'access-note',
           ctx.icon('lock'),
           stack(
-            strong('Quyền đọc nguồn chưa được xác minh'),
-            catalog && expired.length > 0 && note('Kết nối hết hạn cần được kiểm tra trước khi xác minh tài khoản cá nhân.'),
+            strong('Nguồn chưa sẵn sàng'),
+            note('Kiểm tra kết nối ServiceNow và trạng thái đồng bộ hoặc liên hệ chủ nguồn.'),
             ...(catalog ? expired.map(c => button('Kiểm tra kết nối · ' + c.name, () => probe(c, 'test'))) : []),
-            note(
-              catalog ? 'Với PDI, chọn Xác minh quyền đọc trên dòng nguồn và đăng nhập bằng tài khoản ServiceNow cá nhân. Với instance khác, liên hệ chủ nguồn.'
-                : 'Kiểm tra kết nối và liên hệ chủ nguồn để xác minh tài khoản developer.',
-            ),
             row(
-              button('Tải lại quyền', refresh, 'refresh-cw'),
+              button('Tải lại nguồn', refresh, 'refresh-cw'),
               button('Tài liệu riêng', () => navigate('documents'), 'file-text'),
             ),
           ),
@@ -1405,8 +1331,6 @@ export async function renderConsole(page, root, ctx) {
             row(
               s.provider !== 'file' &&
                 button('Chi tiết', () => sourceDetails(s, admin || allowed(s, 'sync')), 'chevron-right'),
-              catalog && s.provider === 'servicenow' && Number(s.published_revision) > 0 &&
-                button('Xác minh quyền đọc', () => verifyPersonal(s), 'shield-check'),
               allowed(s, 'read') &&
                 s.status !== 'blocked' &&
                 Number(s.published_revision) > 0 &&
@@ -1806,7 +1730,7 @@ export async function renderConsole(page, root, ctx) {
         'Duyệt bản v' + r.version,
         stack(
           detail,
-          note('Khi công bố, thành viên hiện tại của không gian sẽ được cấp quyền đọc bản sao.'),
+          note('Khi công bố, mọi người trong tenant có thể đọc bản sao.'),
           field('Quyết định', decision),
           field('Lý do', reason),
         ),

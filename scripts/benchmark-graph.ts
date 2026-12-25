@@ -115,8 +115,8 @@ try {
 } catch (error) {
   const reason = error instanceof Error ? error.message : ''
   console.error(
-    reason === 'CHECK_SOURCE_AND_PDI_ACCESS'
-      ? 'Nguồn bị chặn. Xác minh quyền đọc trong Context Lake trước khi đo.'
+    reason === 'CHECK_SOURCE_STATUS'
+      ? 'Nguồn bị chặn. Kiểm tra kết nối và trạng thái đồng bộ trước khi đo.'
       : /^[A-Z_]+$/.test(reason)
         ? reason
         : 'BENCHMARK_FAILED',

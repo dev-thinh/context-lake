@@ -150,7 +150,7 @@ export function copilotSession(call: Api) {
       if (!candidates.length) throw Error('SOURCE_NOT_FOUND')
       if (candidates.length !== 1) throw Error('SELECT_SOURCE_AND_WORKSPACE')
       const source = candidates[0]
-      if (source.status !== 'active') throw Error('CHECK_SOURCE_AND_PDI_ACCESS')
+      if (source.status !== 'active') throw Error('CHECK_SOURCE_STATUS')
       if (Boolean(args.epoch) !== Boolean(args.published_revision)) throw Error('INVALID_REQUEST')
       const pin = await call('/contexts/resolve', {
         workspace_id: source.workspace_id,

@@ -32,7 +32,7 @@ it('scopes Copilot to authorized ServiceNow sources and refuses arbitrary snapsh
   const list = JSON.stringify(await tool('catalog'))
   expect(list).not.toContain('Private file')
   expect(list).not.toContain('Other instance')
-  expect(JSON.stringify(await tool('open'))).toContain('CHECK_SOURCE_AND_PDI_ACCESS')
+  expect(JSON.stringify(await tool('open'))).toContain('CHECK_SOURCE_STATUS')
   expect(calls).not.toContain('/contexts/resolve')
   blocked = false
   expect(JSON.stringify(await tool('open',{source_id:'file'}))).toContain('SOURCE_NOT_FOUND')

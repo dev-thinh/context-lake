@@ -20,7 +20,7 @@ const errors = {
   NOT_FOUND: 'Không tìm thấy mục này trong phạm vi hiện tại.',
   VERSION_CONFLICT: 'Dữ liệu đã thay đổi. Hãy tải lại trước khi sửa.',
   FRESHNESS_UNMET: 'Chưa đạt độ mới yêu cầu. Thử lại sau hoặc chọn dữ liệu đã lưu.',
-  AUTHZ_UNAVAILABLE: 'Chưa xác minh được quyền đọc nguồn.',
+  AUTHZ_UNAVAILABLE: 'Nguồn chưa sẵn sàng. Kiểm tra kết nối và trạng thái đồng bộ.',
   SNAPSHOT_EXPIRED: 'Phiên bản đã hết hạn. Hãy chọn lại phạm vi.',
   SNAPSHOT_INVALIDATED: 'Quyền đọc đã thay đổi. Hãy chọn lại phạm vi.',
   INVALID_REQUEST: 'Thông tin chưa hợp lệ.',
@@ -65,7 +65,7 @@ async function request(signal, path, options = {}) {
     if (res.status === 401) login(message)
     else if (
       ['SNAPSHOT_INVALIDATED', 'SNAPSHOT_EXPIRED'].includes(code) ||
-      (code === 'AUTHZ_UNAVAILABLE' && !(page === 'sources' && path.startsWith('/local/pdi/'))) ||
+      code === 'AUTHZ_UNAVAILABLE' ||
       (res.status === 403 && page === 'graph' && app.querySelector('.stage'))
     ) {
       scope = undefined
