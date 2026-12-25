@@ -20,7 +20,7 @@ export async function ready(db: Sql, root: string, role: 'lake_control' | 'lake_
     and exists(select from pg_proc where pronamespace='lake'::regnamespace and proname='retrieval_pin')
     and exists(select from pg_proc where pronamespace='lake'::regnamespace and proname='context_semantic_rows')
     and exists(select from pg_proc where pronamespace='lake'::regnamespace and proname='list_items')
-    and (select count(*) from pg_class where relnamespace='lake'::regnamespace and relname in ('audit','resources','field_objects','revision_acl','streams','sync_parts','reservations','probes','documents','uploads','heads','outbox','object_gc','remote_objects','graph_versions','graph_terms','graph_refs','graph_mappings','chunks','enrichment','embedding_jobs','vector_bindings','snapshots','personal','receipts','run_history','projection_changes','local_edges','label_index') and relforcerowsecurity and relrowsecurity)=29`,
+    and (select count(*) from pg_class where relnamespace='lake'::regnamespace and relname in ('audit','resources','field_objects','revision_acl','streams','sync_parts','reservations','probes','documents','uploads','heads','outbox','object_gc','remote_objects','graph_versions','graph_terms','graph_effects','graph_refs','graph_mappings','chunks','enrichment','embedding_jobs','vector_bindings','snapshots','personal','receipts','run_history','projection_changes','local_edges','label_index') and relforcerowsecurity and relrowsecurity)=30`,
     [role],
   )
   if (rows.length !== 1) throw Error('not_ready')

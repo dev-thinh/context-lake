@@ -3,7 +3,7 @@ import type { ResourceRef, SourceEpoch } from '../resources/identity.ts'
 import { authorizedCode, extractor, structure, type Input } from './structure.ts'
 
 export type IndexEntry = { ref: ResourceRef & { versionId: string }; input?: Input }
-export async function indexVersions(db: Sql, s: SourceEpoch, batch: IndexEntry[]) {
+export async function indexVersions(db: Sql, s: SourceEpoch, batch: IndexEntry[], force = false) {
   if (!batch.length) return
   const args = [s.sourceId, s.epoch]
   const versions = batch.map(({ ref, input }) => ({
@@ -21,8 +21,8 @@ export async function indexVersions(db: Sql, s: SourceEpoch, batch: IndexEntry[]
   await db.query(
     `delete from lake.graph_versions using jsonb_to_recordset($3) x(r uuid,v uuid,allowed text[])
     where source_id=$1 and epoch=$2 and resource_id=x.r and version_id=x.v and x.allowed is not null
-    and (code_fields is distinct from x.allowed or extractor<>$4)`,
-    [...params, extractor],
+    and ($5::boolean or code_fields is distinct from x.allowed or extractor<>$4)`,
+    [...params, extractor, force],
   )
   const added = await db.query(
     `insert into lake.graph_versions
@@ -33,14 +33,23 @@ export async function indexVersions(db: Sql, s: SourceEpoch, batch: IndexEntry[]
     [...params, extractor],
   )
   const ids = new Set(added.rows.map((row) => row.version_id))
-  const terms = [],
+  const effects = [],
+    terms = [],
     refs = []
   for (const { ref, input } of batch) {
     if (!input || !ids.has(ref.versionId)) continue
     const data = await structure(input)
+    for (const e of data.effects) effects.push({ ...e, r: ref.resourceId, v: ref.versionId })
     for (const term of data.terms) terms.push({ ...term, r: ref.resourceId, v: ref.versionId })
     for (const item of data.refs) refs.push({ ...item, r: ref.resourceId, v: ref.versionId })
   }
+  if (effects.length)
+    await db.query(
+      `insert into lake.graph_effects select current_setting('lake.tenant_id')::uuid,$1,$2,r,v,relation,name,receiver,locator,required
+      from jsonb_to_recordset($3) x(r uuid,v uuid,relation text,name text,receiver text,locator text,required text[])
+      on conflict do nothing`,
+      [...args, JSON.stringify(effects)],
+    )
   if (terms.length)
     await db.query(
       `insert into lake.graph_terms select current_setting('lake.tenant_id')::uuid,$1,$2,r,v,term,required

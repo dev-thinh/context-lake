@@ -38,7 +38,9 @@ const definitions = [
   ['sys_data_policy2','data_policy','short_description model_table','conditions active inherit reverse_if_false'],
   ['sys_data_policy_rule','data_policy_action','field sys_data_policy','table mandatory disabled'],
   ['sys_dictionary_override','dictionary_override','name element','base_table mandatory_override read_only_override calculation_override calculation reference_qual_override reference_qual'],
-  ['sysevent_email_action','notification','name collection','active condition advanced_condition'],
+  ['sysevent_email_action','notification','name collection','active condition advanced_condition event_name send_when'],
+  ['sysevent_register','event','event_name','table description'],
+  ['sysevent_script_action','script_action','name event_name','active order condition_script script'],
 ]
 export const tables = definitions.map(([partition, kind, required, optional], i) => {
   const mandatory = ['sys_id', 'sys_updated_on', ...required.split(' ')]
@@ -51,7 +53,7 @@ export const tables = definitions.map(([partition, kind, required, optional], i)
     extended: i >= 3,
   }
 })
-export const codeField = (name: string) => /^(script(_true|_false)?|conditions?|filter_condition|template|advanced_condition|reset_condition|pause_condition|assignment_script|client_script_v2|calculation|reference_qual)$/.test(name)
+export const codeField = (name: string) => /^(script(_true|_false)?|conditions?|filter_condition|template|condition_script|advanced_condition|reset_condition|pause_condition|assignment_script|client_script_v2|calculation|reference_qual)$/.test(name)
 export function table(name: string, fields: readonly string[], extended = false, code = false) {
   const t = tables.find((x) => x.partition === name)
   ensure(

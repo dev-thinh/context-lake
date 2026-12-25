@@ -23,12 +23,13 @@ export const scriptFields = [
   'condition',
   'assignment_script',
   'advanced_condition',
+  'condition_script',
   'script_true',
   'script_false',
   'client_script_v2',
   'calculation',
 ]
-export const extractor = 'structure-v5'
+export const extractor = 'structure-v6'
 const technical = /^[a-zA-Z_][a-zA-Z0-9_]*$/
 const id = /^[0-9a-f]{32}$/
 function receiverField(kind: string, fields: Record<string, unknown>) {
@@ -44,7 +45,15 @@ function receiverField(kind: string, fields: Record<string, unknown>) {
 }
 export function authorizedCode(kind: string, fields: Record<string, unknown>, readers: Input['readers']) {
   const context = receiverField(kind, fields)
-  return [...scriptFields, 'filter_condition', 'template', 'conditions'].filter(
+  return [
+    ...scriptFields,
+    'reset_condition',
+    'pause_condition',
+    'reference_qual',
+    'filter_condition',
+    'template',
+    'conditions',
+  ].filter(
     (f) =>
       Object.hasOwn(fields, f) &&
       Object.values(readers).some((grant) => grant.includes(f) && (!context || grant.includes(context))),
@@ -53,6 +62,8 @@ export function authorizedCode(kind: string, fields: Record<string, unknown>, re
 export async function structure(input: Input) {
   const { kind, fields, externalId, readers } = input
   const text = (k: string) => (typeof fields[k] === 'string' ? (fields[k] as string) : '')
+  const effects: { relation: string; name: string; receiver: string; locator: string; required: string[] }[] =
+    []
   const terms: Term[] = [],
     refs: Ref[] = []
   const term = (key: string, ...required: string[]) => terms.push({ term: key, required })
@@ -86,7 +97,7 @@ export async function structure(input: Input) {
         ref('section/' + link.target, link.relation, ['links'], link.locator, 'json')
       else ref('unsupported_relation', 'unknown', ['links'], link.locator, 'json', 'diagnostic')
     }
-    return { terms, refs }
+    return { terms, refs, effects }
   }
   term('id/' + externalId, 'sys_id')
   const name = text('name'),
@@ -96,6 +107,24 @@ export async function structure(input: Input) {
     if (!value || value.length > 256) return
     const key = id.test(value) ? 'id/' + partition + '/' + value : targetKind + '/' + value
     ref(key, relation, [field], externalId + '#' + field, 'declaration', 'local', reverse)
+  }
+  const eventName = text('event_name')
+  if (/^[\w.-]{1,150}$/.test(eventName)) {
+    if (kind === 'event') term('event/' + eventName, 'event_name')
+    if (kind === 'script_action' || kind === 'notification') {
+      // Configuration only. An event name by itself cannot prove delivery.
+      const required = ['event_name']
+      if (kind === 'notification' && Object.hasOwn(fields, 'send_when')) required.push('send_when')
+      ref(
+        'event/' + eventName,
+        'configured_handler',
+        required,
+        externalId + '#event_name',
+        'declaration',
+        'local',
+        true,
+      )
+    }
   }
   if (kind === 'table') {
     if (technical.test(name)) term('table/' + name, 'name')
@@ -145,6 +174,14 @@ export async function structure(input: Input) {
     ref('table/' + name.split('.')[0], 'governs_fields', ['name'], externalId + '#name')
   const binding = receiverField(kind, fields)
   const context = binding ? text(binding).split('.')[0] : ''
+  if (kind === 'business_rule' && text('abort_action') === 'true')
+    effects.push({
+      relation: 'effect',
+      name: 'abort_action',
+      receiver: 'current',
+      locator: externalId + '#abort_action',
+      required: ['abort_action', 'collection'],
+    })
   if (binding && technical.test(context)) {
     const expressions =
       kind === 'business_rule'
@@ -154,6 +191,7 @@ export async function structure(input: Input) {
           : ['acl', 'assignment_rule', 'view_rule', 'notification', 'escalation_rule'].includes(kind)
             ? ['condition']
             : []
+    if (kind === 'escalation_rule') expressions.push('reset_condition', 'pause_condition')
     for (const code of expressions) {
       if (!text(code) || !Object.values(readers).some((g) => g.includes(binding) && g.includes(code)))
         continue
@@ -173,7 +211,15 @@ export async function structure(input: Input) {
   }
   for (const code of authorizedCode(kind, fields, readers)) {
     if (code === 'filter_condition' || code === 'template' || code === 'conditions') continue
+    if (['reset_condition', 'pause_condition'].includes(code)) continue
     const script = text(code)
+    if (code === 'reference_qual') {
+      // Qualifier predicates apply to the referenced table, not the override's table.
+      if (script.trim() && !script.startsWith('javascript:'))
+        ref('reference_qual', 'unknown', [binding, code], externalId + '#' + code, 'ast', 'diagnostic')
+      if (!script.startsWith('javascript:')) continue
+    }
+    if (kind === 'business_rule' && code === 'script' && text('advanced') === 'false') continue
     if (
       !script.trim() ||
       (code === 'condition' &&
@@ -187,7 +233,9 @@ export async function structure(input: Input) {
     for (const o of analysis.observations) {
       const loc = at + o.locator.slice('script'.length).replace('@', o.purpose ? ':' + o.purpose + '@' : '@')
       if (o.relation === 'emits' || o.relation === 'effect') {
-        term('effect/' + o.relation + '/' + o.name + '/' + loc, ...needed)
+        const target = o.table ? 'table:' + o.table : (o.receiver ?? 'unknown')
+        if (o.relation === 'emits') ref('event/' + o.name, 'emits', needed, loc, 'ast')
+        effects.push({ relation: o.relation, name: o.name, receiver: target, locator: loc, required: needed })
         continue
       }
       if (o.relation === 'unknown') ref('dynamic', 'unknown', needed, loc, 'ast', 'diagnostic')
@@ -208,5 +256,5 @@ export async function structure(input: Input) {
       }
     }
   }
-  return { terms, refs }
+  return { terms, refs, effects }
 }

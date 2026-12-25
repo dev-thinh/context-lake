@@ -24,6 +24,7 @@ export async function rebuild(
   store: ObjectStore,
   signal?: AbortSignal,
   only?: 'business_rule' | 'graph',
+  force = false,
 ) {
   const args = [s.sourceId, s.epoch]
   await db.query('savepoint graph_rebuild')
@@ -85,7 +86,7 @@ export async function rebuild(
           },
         })
       }
-      await indexVersions(db, s, entries)
+      await indexVersions(db, s, entries, force)
     }
     signal?.throwIfAborted()
     await db.query('release savepoint graph_rebuild')

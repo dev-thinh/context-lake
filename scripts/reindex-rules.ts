@@ -31,6 +31,7 @@ try {
       localStore('/private'),
       undefined,
       process.argv.includes('--all') ? 'graph' : 'business_rule',
+      process.argv.includes('--force'),
     )
     const {
       rows: [audit],
