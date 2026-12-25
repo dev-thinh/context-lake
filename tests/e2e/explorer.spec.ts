@@ -332,7 +332,7 @@ test('private library, keyboard, saved graph, REST and MCP with a second actor',
   await p.close()
   await B.page.close()
 })
-test('onboarding, publication, jobs, grant and live revocation with three browser contexts', async ({
+test('onboarding, publication, jobs and shared graph with three browser contexts', async ({
   browser,
 }) => {
   const { page: p, send } = await open(browser)
@@ -471,30 +471,19 @@ test('onboarding, publication, jobs, grant and live revocation with three browse
   await expect(p.locator('.console-root')).toContainText('Payments')
   const { source_id } = await src(),
     { workspace_id } = (await send('/workspaces')).items.find((ws: any) => ws.name === 'Payments')
-  const grant = {
-    workspace_id,
-    scope_id: source_id,
-    scope_type: 'source',
-    action: 'read',
-    principal_id: (await B.send('/session')).actor_id,
+  // Neither reader needs a stored read grant or a personal PDI decision.
+  for (const reader of [B, C]) {
+    const { snapshot_id } = await reader.send('/contexts/resolve', {
+      workspace_id, sources: [{ source_id, mode: 'latest' }],
+      include_personal: false, freshness: { mode: 'cached' },
+    })
+    const found = await reader.send('/search', {snapshot_id, mode:'ranked',query:'Offline fixture'})
+    expect(found.items[0].name).toBe('Offline fixture')
+    await expect(reader.send('/grants', {
+      workspace_id, scope_id:source_id, scope_type:'source', action:'sync',
+      principal_id:(await reader.send('/session')).actor_id,
+    })).rejects.toThrow('FORBIDDEN')
   }
-  await expect(C.send('/grants', grant)).rejects.toThrow('FORBIDDEN')
-  const granted = await send('/grants', grant)
-  await expect(B.page.locator('.board-table').filter({hasText:'Offline fixture'})).toBeVisible()
-  await expect(C.page.locator('body')).not.toContainText('Offline fixture')
-  const { snapshot_id } = await B.send('/contexts/resolve', {
-    workspace_id,
-    sources: [{ source_id, mode: 'latest' }],
-    include_personal: false,
-    freshness: { mode: 'cached' },
-  })
-  await send('/grants/' + granted.grant_id, undefined, 'DELETE', granted.etag)
-  await expect(B.send('/search', { snapshot_id, mode: 'list' })).rejects.toThrow('SNAPSHOT_INVALIDATED')
-  await expect(B.send('/graph/rules', { snapshot_id, table: 'incident' })).rejects.toThrow('SNAPSHOT_INVALIDATED')
-  await expect(B.send('/graph/analyze', { snapshot_id, table: 'incident', fields:['priority'] })).rejects.toThrow('SNAPSHOT_INVALIDATED')
-  await expect(B.page.locator('body')).not.toContainText('Offline fixture')
-  await expect(B.page.locator('.empty')).toBeVisible()
-  await B.page.screenshot({ path: 'artifacts/p6/revoked.png' })
   await expect(B.send('/local/pdi/' + source_id)).rejects.toThrow('FORBIDDEN')
   await click(p, 'Nguồn dữ liệu')
   const sourceRow = p.getByRole('row').filter({ hasText: name }).filter({ hasText: 'Xác minh quyền đọc' })

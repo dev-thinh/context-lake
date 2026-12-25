@@ -8,7 +8,8 @@ export async function decisions(db: Sql, sources: { source_id: string; epoch: st
   const { rows } = await db.query<{ source_id: string; decision: string | null }>(
     `select source_id,lake.decision(source_id,epoch) decision
     from jsonb_to_recordset($1) r(source_id uuid,epoch bigint) join lake.sources s using(source_id)
-    where s.developer_required or (s.provider='servicenow' and current_setting('lake.developer',true)='strict')
+    where current_setting('lake.shared_read',true) is distinct from 'on'
+      and (s.developer_required or (s.provider='servicenow' and current_setting('lake.developer',true)='strict'))
     order by source_id`,
     [JSON.stringify(sources)],
   )

@@ -11,7 +11,7 @@ export async function resolve(db: Sql, identity: Identity, tenantId: string, wor
     `
     select principal_id,administrator,kind from lake.principals p
     where issuer=$1 and subject=$2 and not locked and
-      ((administrator and $3::uuid is null) or exists
+      (((administrator or current_setting('lake.shared_read',true)='on') and $3::uuid is null) or exists
        (select from lake.memberships m where m.principal_id=p.principal_id
          and ($3::uuid is null or workspace_id=$3) and (expires_at is null or expires_at>clock_timestamp())))`,
     [identity.issuer, identity.subject, workspace ?? null],

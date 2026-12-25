@@ -50,7 +50,9 @@ async function readScope(
   const authorized = await db.query(
     `select from lake.principals p where p.principal_id=$1 and not p.locked
  and p.principal_id=current_setting('lake.actor_id')::uuid and p.tenant_id=$2
- and ($3::uuid is null or exists(select from lake.memberships m where m.workspace_id=$3 and
+ and ($3::uuid is null or (current_setting('lake.shared_read',true)='on' and exists(
+ select from lake.workspaces w where w.workspace_id=$3 and not w.personal))
+ or exists(select from lake.memberships m where m.workspace_id=$3 and
  m.principal_id=p.principal_id and (m.expires_at is null or m.expires_at>statement_timestamp())))`,
     [actor.actorId, actor.tenantId, workspace],
   )

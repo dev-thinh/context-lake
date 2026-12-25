@@ -32,8 +32,9 @@ export async function settings(ctx: Context): Promise<Reply> {
     ensure(
       (
         await db.query(
-          `select from lake.memberships m join lake.workspaces using(tenant_id,workspace_id)
-    where workspace_id=$1 and not personal and ${liveMember}`,
+          `select from lake.workspaces w where w.workspace_id=$1 and not personal
+    and (current_setting('lake.shared_read',true)='on' or exists(
+      select from lake.memberships m where m.workspace_id=w.workspace_id and ${liveMember}))`,
           [uuid(workspace)],
         )
       ).rows.length,

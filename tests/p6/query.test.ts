@@ -153,6 +153,8 @@ it('projects private files, paginates edges, returns cited paths and never inter
   await scope(q, ids.t1, ids.b)
   await q.query('set local role lake_control')
   expect(await query(q, { ...actor, actorId: ids.b }, resolve, context)).toMatchObject({ sources: [] })
+  await q.query("set local lake.shared_read='on'")
+  expect(await query(q, { ...actor, actorId: ids.b }, resolve, context)).toMatchObject({ sources: [] })
 })
 
 it('bounds tokenization calls while selecting a prefix of a 200-edge response', () => {

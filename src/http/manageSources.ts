@@ -8,8 +8,9 @@ import { ensure, one, uuid, liveAction, canSync, type Context, type Row } from '
 import { latest, operations } from './manageJobs.ts'
 import { publicWorkspace } from './manageAccess.ts'
 
-const readable = `exists(select from lake.source_grants g join lake.memberships m using(tenant_id,workspace_id,principal_id)
- where g.source_id=s.source_id and ($2::uuid is null or g.workspace_id=$2) and ${liveAction})`
+const readable = `exists(select from lake.read_scopes g
+ where g.source_id=s.source_id and ($2::uuid is null or g.workspace_id=$2) and g.principal_id=current_setting('lake.actor_id')::uuid
+ and (g.expires_at is null or g.expires_at>clock_timestamp()))`
 const connected = `(c.verified_version=c.config_version and c.verified_until>clock_timestamp()
   and (t.source_id is null or (c.config_version=t.config_version and c.probe_hash=t.probe_hash)))`
 async function list(ctx: Context) {
@@ -20,7 +21,7 @@ async function list(ctx: Context) {
  jsonb_build_object('mode',case when s.local_semantic then 'selective' else 'off' end) embedding_policy,
  case when not s.local_semantic then 'skipped' when e.indexed_revision=h.revision then e.index_state else 'pending' end enrichment,
  case when s.provider='file' then s.status when ${connected} is not true or
-  ((s.developer_required or current_setting('lake.developer',true)='strict') and lake.decision(s.source_id,coalesce(t.epoch,1)) is null)
+  (current_setting('lake.shared_read',true) is distinct from 'on' and (s.developer_required or current_setting('lake.developer',true)='strict') and lake.decision(s.source_id,coalesce(t.epoch,1)) is null)
   then 'blocked' when t.paused then 'paused' else s.status end status,
  coalesce(t.epoch,1)::text epoch,coalesce(h.revision,0)::text published_revision,
  coalesce(e.enrichment_revision,0)::text enrichment_revision,t.interval_ms,t.reconcile_seconds,
@@ -39,7 +40,7 @@ async function list(ctx: Context) {
  and ($3 or exists(select from lake.actions g join lake.memberships m using(tenant_id,workspace_id,principal_id)
  where g.source_id=s.source_id and ($2 is null or g.workspace_id=$2) and g.action in ('sync','manage_connection') and ${liveAction})
  or (s.status='active' and (s.provider='file' or (${connected} and
-  (not s.developer_required and coalesce(current_setting('lake.developer',true),'')<>'strict'
+  (current_setting('lake.shared_read',true)='on' or not s.developer_required and coalesce(current_setting('lake.developer',true),'')<>'strict'
     or lake.decision(s.source_id,coalesce(t.epoch,1)) is not null))) and ${readable})) order by s.source_id`,
       [id ?? null, q.get('workspace_id'), actor.admin],
     )
@@ -151,6 +152,16 @@ async function approval(ctx: Context, existing?: Row) {
     !!existing,
   )
   ensure(!id || id === source_id, 'conflict')
+  // Personal verification and the embedding worker still need the original owner's binding.
+  if (workspace && !existing && ctx.actor.admin) {
+    await db.query(
+      `insert into lake.source_grants(tenant_id, workspace_id, source_id, principal_id)
+       select tenant_id,workspace_id,$2,principal_id from lake.memberships
+       where workspace_id=$1 and principal_id=$3 and (expires_at is null or expires_at>now())
+       on conflict do nothing`,
+      [workspace, source_id, ctx.actor.actorId],
+    )
+  }
   await db.query('update lake.sources set local_semantic=$2 where source_id=$1', [source_id, semantic])
   await db.query(
     'update lake.streams set reconcile_seconds=$2,reconcile_at=$3,paused=false where source_id=$1',

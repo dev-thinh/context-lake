@@ -82,6 +82,11 @@ export async function v1(
       await client.query(mcp || queries.has(path) || path === '/local/answer' ? 'begin isolation level repeatable read' : 'begin')
       await client.query('set local role lake_control')
       const invitation = /^\/invitations\/[^/]+\/accept$/.test(path) && method === 'POST'
+      // Write paths keep the original membership, action and owner checks.
+      const sharedRead = mcp || queries.has(path) || path === '/local/answer' ||
+        (method === 'GET' && (['/session', '/sources', '/workspaces', '/grants', '/preferences', '/documents'].includes(path)
+          || /^\/sources\/[a-f0-9-]+$/.test(path)))
+      if (sharedRead) await client.query("set local lake.shared_read='on'")
       const actor = invitation ? null : await resolve(client, identity, tenant)
       // The local E2E launcher uses an offline connector in its disposable database.
       const strict = !(local && process.env.PGDATABASE === 'lake_test')
@@ -297,6 +302,7 @@ export async function v1(
         await client.query('begin isolation level repeatable read')
         await client.query('set local role lake_control')
         if (strict) await client.query("set local lake.developer='strict'")
+        if (sharedRead) await client.query("set local lake.shared_read='on'")
         await setPrincipal(client, actor)
         await loadSnapshot(client, actor, recheck)
           if (path === '/graph/analyze' && body.compare_snapshot_id)

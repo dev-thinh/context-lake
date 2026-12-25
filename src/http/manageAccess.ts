@@ -9,7 +9,7 @@ const members = `select principal_id as membership_id,workspace_id,principal_id,
  from lake.memberships where workspace_id=$1`
 const grants = `select grant_id,grant_id as etag,g.workspace_id,g.source_id as scope_id,'source' as scope_type,
  g.principal_id,g.action,g.expires_at
- from (select tenant_id,workspace_id,source_id,principal_id,expires_at,grant_id,'read' as action from lake.source_grants
+ from (select tenant_id,workspace_id,source_id,principal_id,expires_at,grant_id,'read' as action from lake.read_scopes
  union all select tenant_id,workspace_id,source_id,principal_id,expires_at,grant_id,action from lake.actions) g
  join lake.workspaces using(tenant_id,workspace_id) join lake.sources using(tenant_id,source_id)
  where not personal`
@@ -26,7 +26,7 @@ export async function access(ctx: Context) {
       (
         await db.query(
           `select workspace_id,coalesce(name,workspace_id::text) name from lake.workspaces w
-  where not personal and ($1 or exists(select from lake.memberships m where m.workspace_id=w.workspace_id and ${liveMember}))
+  where not personal and ($1 or current_setting('lake.shared_read',true)='on' or exists(select from lake.memberships m where m.workspace_id=w.workspace_id and ${liveMember}))
   order by workspace_id`,
           [actor.admin],
         )

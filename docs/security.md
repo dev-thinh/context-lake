@@ -1,5 +1,16 @@
 # Bảo mật và vòng đời dữ liệu
 
+## Đọc chung trong tenant
+
+Từ [migration 090](../db/migrations/090_shared_graph.sql), tài khoản đã xác thực, chưa khóa cùng tenant có thể đọc graph của mọi nguồn đang hoạt động, gắn vào workspace chung. API, web và MCP áp dụng cùng quy tắc. Thành viên khác workspace cũng đọc được. Đánh giá lại các nguồn đã gắn trước khi nâng cấp, đặc biệt script ServiceNow và tài liệu đã duyệt chia sẻ.
+
+- Một trường được đọc chung khi có ít nhất một người được phép đọc trường đó trong ACL lúc công bố và ít nhất một người trong ACL hiện hành. Hai người có thể khác nhau. Vẫn kiểm tra trạng thái bản ghi, hiệu lực ACL, epoch, phiên bản và kết nối. Quyết định PDI cá nhân không còn là điều kiện đọc graph chung.
+- Gỡ quyền read của một người hoặc loại họ khỏi workspace không thu hồi quyền đọc chung. Muốn dừng chia sẻ nguồn, gỡ khỏi tất cả workspace chung hoặc ngừng nguồn. Khóa tài khoản để chặn tài khoản đó. Không đưa dữ liệu cần phân quyền riêng vào nguồn chung.
+- Tài liệu cá nhân gốc, ghi chú, tệp phiên và dữ liệu developer riêng vẫn theo chủ sở hữu hoặc quyết định riêng. RLS tenant và kiểm tra danh tính, quyền đồng bộ, ghi, quản trị và duyệt chia sẻ vẫn áp dụng. Không chia sẻ link đăng nhập của chủ máy.
+- [API](../src/http/v1.ts) bật chế độ đọc trong giao dịch và kiểm tra lại snapshot trước khi trả kết quả. Worker, thao tác ghi và công cụ SQL trực tiếp vẫn dùng ràng buộc riêng. Các yêu cầu bên dưới về cấp quyền từng người mô tả thiết kế phân quyền ban đầu khi áp dụng cho graph chung.
+
+[Xác thực hiện tại](api.md) dùng JWT Bearer và X-Tenant-Id. Kiểm tra Origin trong [server](../src/runtime/server.ts) áp dụng khi có header. Cookie và CSRF dưới đây là yêu cầu cho phiên web dự kiến. Bảo vệ link đăng nhập, tránh sao chép token vào log. [Kiểm kê RLS](data-model.md) và đối chiếu quyền thật trước khi nghiệm thu. Nhật ký hiện có chưa chứng minh đã bao phủ mọi lần đọc và từ chối truy cập.
+
 ## Bản triển khai P8–P17
 
 Khi phân giải lại, hệ thống kiểm tra quyền hiện tại, trạng thái nguồn, quyết định truy cập và độ mới. Chỉ dùng lại thống kê và mã băm từ snapshot còn hạn cùng tenant, người dùng và phạm vi khớp. Mỗi snapshot mới có khóa ký riêng. Thay đổi ánh xạ làm mất hiệu lực snapshot cũ. Lệnh ghi bảo trì có trigger cần thiết lập đúng tenant và actor trong giao dịch.

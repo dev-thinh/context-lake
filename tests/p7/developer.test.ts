@@ -154,4 +154,15 @@ it('checks instance decisions on pins, hides unapproved fields and separates upd
   await expect(a('/impact', args)).rejects.toThrow('AUTHZ_UNAVAILABLE')
   await as(ids.b)
   expect(await b('/overview', { snapshot_id: other.snapshot_id })).toMatchObject({ items: [{ count: 1 }] })
+
+  // Shared Graph is independent of per-user PDI bindings. Source validity is still enforced.
+  await q.query("set local lake.shared_read='on'")
+  await q.query("set local lake.developer='strict'")
+  const outsider = await as(ids.c)
+  const shared = await outsider('/contexts/resolve', ctx) as { snapshot_id: string }
+  expect(await outsider('/overview', shared)).toMatchObject({ items: [{ count: 2 }] })
+  await q.query('reset role')
+  await q.query("update lake.connections set verified_until=now()-interval '1 minute' where connection_id=$1",[ids.cn])
+  await as(ids.c)
+  await expect(outsider('/overview', shared)).rejects.toThrow('AUTHZ_UNAVAILABLE')
 })

@@ -78,7 +78,7 @@ const states = {
   disabled: 'Vô hiệu hóa',
   revoked: 'Đã thu hồi',
   expired: 'Hết hạn',
-  blocked: 'Thiếu quyền',
+  blocked: 'Nguồn bị chặn',
   unsupported: 'Không hỗ trợ',
   available: 'Khả dụng',
   member: 'Thành viên',
@@ -350,7 +350,7 @@ export async function renderConsole(page, root, ctx) {
     appendPage(
       title(
         'Quản trị',
-        'Quản lý thành viên và quyền trên từng nguồn.',
+        'Mọi tài khoản cùng tổ chức đọc được nguồn chung. Quản lý thành viên và quyền thao tác tại đây.',
         button('Nhật ký', audit, 'history'),
         join,
         button('Đăng ký tài khoản', register),
@@ -369,7 +369,7 @@ export async function renderConsole(page, root, ctx) {
       const [members, mounts] = await Promise.all([list(base + '/members'), list(base + '/sources')])
       if (id !== ws.value) return
       const here = workspaceName(id)
-      const rights = grants.filter((g) => g.workspace_id === id && g.scope_type === 'source')
+      const rights = grants.filter((g) => g.action !== 'read' && g.workspace_id === id && g.scope_type === 'source')
       const memberPath = (m) => base + '/members/' + path(m.membership_id)
       function invite(direct) {
         const who = select(
@@ -452,7 +452,7 @@ export async function renderConsole(page, root, ctx) {
           members.map((m) => [m.principal_id, person(m.principal_id) + ' · ' + m.principal_id.slice(0, 8)]),
         )
         const source = select(mounts.map((m) => [m.source_id, sourceName(m.source_id)]))
-        const action = select(options(['read', 'sync', 'manage_connection', 'share', 'upload']))
+        const action = select(options(['sync', 'manage_connection', 'share', 'upload']))
         const expires = Object.assign(input('', 'datetime-local'), { required: false })
         modal(
           'Cấp quyền',
@@ -492,7 +492,7 @@ export async function renderConsole(page, root, ctx) {
                   remove(
                     'Loại thành viên',
                     person(m.principal_id) +
-                      ' sẽ mất quyền truy cập qua không gian này. Số quyền liên quan: ' +
+                      ' sẽ mất quyền thao tác trong không gian này và vẫn đọc được nguồn chung. Số quyền liên quan: ' +
                       rights.filter((g) => g.principal_id === m.principal_id).length,
                     memberPath(m),
                     m.etag,
@@ -718,10 +718,6 @@ export async function renderConsole(page, root, ctx) {
       type: 'checkbox',
       checked: localE5 && existing?.embedding_policy?.mode !== 'off',
     })
-    const grantSelf =
-      !existing && catalog?.connections.some((x) => x.connection_id === info.connection_id)
-        ? Object.assign(node('input'), { type: 'checkbox', checked: true })
-        : null
     const partitions = info.partitions ?? []
     const coreScope = partitions.some((p) => p.filter_ids?.includes('itsm-core'))
     if (coreScope && !existing) name.value = ('ITSM Core · ' + defaultName).slice(0, 160)
@@ -838,7 +834,7 @@ export async function renderConsole(page, root, ctx) {
                 : 'Nên bắt đầu với một bảng nhỏ. Mỗi lượt đồng bộ có giới hạn 60 giây, 100 yêu cầu và 10 MiB.',
             ),
           ),
-          grantSelf && node('label', 'cl-check', grantSelf, 'Cấp quyền đọc cho tôi trong không gian này'),
+          note('Mọi tài khoản trong tổ chức đều đọc được dữ liệu đã công bố của nguồn này.'),
           missing.length > 0 && note('Bảng không thể chọn: ' + missing.join(', ')),
           note(
             existing
@@ -852,21 +848,9 @@ export async function renderConsole(page, root, ctx) {
             ? await write(sourcePath(existing), body, 'PATCH', existing.etag)
             : await write('/sources', { ...body, name: name.value.trim(), workspace_id: ws.value })
           d.close()
-          let notice = result.reused
+          const notice = result.reused
             ? 'Nguồn đã tồn tại'
             : 'Đã xếp lịch đồng bộ. Xem tiến độ từng nhóm trong Nguồn dữ liệu.'
-          if (grantSelf?.checked && !result.reused)
-            try {
-              await write('/grants', {
-                workspace_id: ws.value,
-                scope_id: result.source_id,
-                scope_type: 'source',
-                action: 'read',
-                principal_id: session.actor_id,
-              })
-            } catch {
-              notice = 'Đã yêu cầu đồng bộ. Hãy cấp quyền đọc trong Quản trị.'
-            }
           toast(notice)
           await navigate(result.reused ? 'sources' : 'jobs')
         },
@@ -1259,7 +1243,7 @@ export async function renderConsole(page, root, ctx) {
     function progressPanel(s, job) {
       if (s.provider === 'file') return badge('published')
       if (s.status === 'blocked')
-        return stack(badge('blocked'), note('Kiểm tra kết nối và xác minh quyền cá nhân trên instance.'))
+        return stack(badge('blocked'), note('Kiểm tra trạng thái nguồn và thời hạn xác minh kết nối.'))
       const parts = s.partitions ?? []
       const complete = parts.filter((p) => p.coverage === 'complete').length
       const core = s.selection?.some((p) => p.filter_id === 'itsm-core')
