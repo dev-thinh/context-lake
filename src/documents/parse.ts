@@ -106,6 +106,13 @@ function parse(bytes: Uint8Array, name: string) {
         if (/^ {0,3}(```+|~~~+)/.test(section.body)) continue
         for (const [offset, value] of section.body.split('\n').entries()) {
           const line = value.replace(/`[^`]*`/g, (s) => ' '.repeat(s.length))
+          for (const match of line.matchAll(/(?<![!\\])\[\[([a-z_]\w{0,159}\.[a-z_]\w{0,159})\]\]/g)) {
+            if (section.links.length >= 500) throw Error()
+            section.links.push({
+              field: 'body', target: 'lake://mapped/field/' + match[1], relation: 'references',
+              locator: 'document/' + section.id + '#L' + (section.line + offset) + ':' + (match.index + 1),
+            })
+          }
           for (const match of line.matchAll(/(?<![!\\])\[[^\]\n]{0,512}\]\(([^\s()]{1,512})\)/g)) {
             let target = match[1]
             if (!target.startsWith('lake://')) {

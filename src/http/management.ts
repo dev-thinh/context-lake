@@ -41,6 +41,7 @@ export async function management(
     ![
       'workspaces',
       'grants',
+      'graph-mappings',
       'audit',
       'principals',
       'connections',

@@ -1870,6 +1870,36 @@ export async function renderConsole(page, root, ctx) {
     let docs = await list('/documents')
     const usage = note()
     const endpoint = (d) => '/documents/' + path(d.document_id)
+    async function mappings(doc) {
+      const document_id = doc.document_id
+      const [current, sources] = await Promise.all([
+        list('/graph-mappings?document_id=' + path(document_id)), list('/sources'),
+      ])
+      const choices = sources.filter(s => s.provider === 'servicenow' && s.status === 'active' &&
+        !current.some(m => m.target_source === s.source_id && m.target_epoch === s.epoch))
+      const target = select(choices.map(s => [s.source_id,s.name + ' · ' + s.epoch]),choices[0]?.source_id)
+      const approval = input('Mã phê duyệt')
+      approval.maxLength = 160
+      const actions = current.map(m => row(
+        strong(sources.find(s => s.source_id === m.target_source)?.name ?? m.target_source),
+        note('Epoch ' + m.target_epoch + ' · ' + m.approval),
+        button('Thu hồi', async () => {
+          await write('/graph-mappings',{document_id,...m,action:'revoke'})
+          await done('Đã thu hồi ánh xạ. Mở snapshot mới để xem thay đổi.')
+        }, 'trash-2', 'cl-remove'),
+      ))
+      modal('Ánh xạ ServiceNow', stack(strong(doc.title),
+        note('Ánh xạ dùng cho [[incident.priority]] và các liên kết lake://mapped/. Quyền đọc từng đầu vẫn được kiểm tra.'),
+        ...actions,
+        choices.length ? field('Nguồn và epoch',target) : note('Không còn nguồn đang hoạt động để thêm.'),
+        choices.length > 0 && field('Mã phê duyệt',approval)),
+        choices.length ? 'Phê duyệt' : undefined, async () => {
+          const source = choices.find(s => s.source_id === target.value)
+          await write('/graph-mappings',{document_id,target_source:source.source_id,target_epoch:source.epoch,
+            approval:approval.value.trim(),action:'approve'})
+          await done('Đã phê duyệt ánh xạ. Mở snapshot mới để xem thay đổi.')
+        })
+    }
     function upload(previous) {
       const picker = input('', 'file')
       picker.accept = '.md,.txt,.json'
@@ -2089,6 +2119,7 @@ export async function renderConsole(page, root, ctx) {
               live && button('Tìm kiếm', () => search(d), 'search'),
               live && button('Đồ thị', () => ctx.explore(d.source_id, true), 'network'),
               live && button('Lịch sử', () => history(d), 'history'),
+              live && admin && button('Ánh xạ', () => mappings(d), 'link-2'),
               live && workspaces.length > 0 && button('Gửi duyệt', () => submit(d), 'shield-check'),
               d.operation_id && operation(d),
               live && !busy(d.status) && button('Thay tệp', () => upload(d)),

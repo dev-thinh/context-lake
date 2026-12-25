@@ -1282,6 +1282,52 @@
         }
       }
     },
+    "/graph-mappings": {
+      "get": {
+        "operationId":"listGraphMappings",
+        "tags":["graph"],
+        "parameters":[
+          {"name":"document_id","in":"query","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100}},
+          {"name":"cursor","in":"query","schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "responses":{
+          "200":{"description":"Approved mappings for the administrator's own document","content":{"application/json":{"schema":{
+            "type":"object","additionalProperties":false,"required":["items","next_cursor"],"properties":{
+              "next_cursor":{"type":["string","null"]},
+              "items":{"type":"array","maxItems":100,"items":{"type":"object","additionalProperties":false,
+                "required":["target_source","target_epoch","approval"],"properties":{
+                  "target_source":{"type":"string","format":"uuid"},"target_epoch":{"type":"string"},"approval":{"type":"string"}
+                }}}
+            }
+          }}}},
+          "default":{"$ref":"#/components/responses/Failure"}
+        }
+      },
+      "post":{
+        "operationId":"changeGraphMapping",
+        "tags":["graph"],
+        "parameters":[
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":160}},
+          {"name":"X-CSRF-Token","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":160}}
+        ],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{
+          "type":"object","additionalProperties":false,"required":["document_id","target_source","target_epoch","approval","action"],
+          "properties":{
+            "document_id":{"type":"string","format":"uuid"},"target_source":{"type":"string","format":"uuid"},
+            "target_epoch":{"type":"string","pattern":"^[1-9][0-9]{0,17}$"},
+            "approval":{"type":"string","minLength":1,"maxLength":160},"action":{"enum":["approve","revoke"]}
+          }
+        }}}},
+        "responses":{
+          "200":{"description":"Mapping updated","content":{"application/json":{"schema":{
+            "type":"object","additionalProperties":false,"required":["document_id","action"],
+            "properties":{"document_id":{"type":"string","format":"uuid"},"action":{"enum":["approve","revoke"]}}
+          }}}},
+          "default":{"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
     "/grants": {
       "get": {
         "operationId": "listGrants",

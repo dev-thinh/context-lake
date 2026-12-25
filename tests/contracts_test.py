@@ -57,7 +57,7 @@ for path, methods in api["paths"].items():
         for response in operation["responses"].values():
             for media in deref(response).get("content",{}).values():
                 Validator.check_schema(media["schema"])
-assert len(ids)==96 and {"answerLocal","personalPdiOrigin","verifyPersonalPdi","tableRules","buildEvidence","analyzeGraph"} <= ids
+assert len(ids)==98 and {"changeGraphMapping","listGraphMappings","answerLocal","personalPdiOrigin","verifyPersonalPdi","tableRules","buildEvidence","analyzeGraph"} <= ids
 tools = {t["name"]:t for t in mcp["tools"]}
 endpoint = api["paths"]["/evidence"]["post"]
 assert tools["lake_evidence"]["inputSchema"] == deref(endpoint["requestBody"]["content"]["application/json"]["schema"])

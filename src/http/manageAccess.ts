@@ -43,6 +43,51 @@ export async function access(ctx: Context) {
       ).rows.map(clean),
     )
   const tenant = await requireAdmin(db)
+  if (group === 'graph-mappings') {
+    const document = uuid(get ? q.get('document_id') : body.document_id)
+    const owner = one(
+      (
+        await db.query<{ source_id: string; epoch: string }>(
+          `select d.source_id,h.epoch::text from lake.documents d join lake.heads h using(tenant_id,source_id)
+       where d.document_id=$1 and d.owner_id=$2 and not d.deleted order by h.epoch desc limit 1`,
+          [document, actor.actorId],
+        )
+      ).rows,
+    )
+    const args = [owner.source_id, owner.epoch]
+    if (get)
+      return page(
+        (
+          await db.query(
+            `select target_source,target_epoch::text,approval from lake.graph_mappings
+       where source_id=$1 and epoch=$2 order by target_source,target_epoch`,
+            args,
+          )
+        ).rows,
+      )
+    const target = uuid(body.target_source)
+    const approval = String(body.approval).trim()
+    ensure(approval.length > 0)
+    const values = [...args, target, body.target_epoch, approval]
+    const approve = body.action === 'approve'
+    const result = await db.query(
+      approve
+        ? `insert into lake.graph_mappings
+       select s.tenant_id,$1,$2,s.source_id,h.epoch,$5 from lake.sources s
+       join lake.heads h using(tenant_id,source_id)
+       where s.source_id=$3 and h.epoch=$4 and s.provider='servicenow' and s.status='active'
+       and not exists(select from lake.source_epochs e where e.source_id=s.source_id and e.epoch>h.epoch)
+       and exists(select from lake.source_grants g join lake.memberships m using(tenant_id,workspace_id,principal_id)
+         where g.source_id=s.source_id and ${liveMember} and (g.expires_at is null or g.expires_at>clock_timestamp()))
+       on conflict do nothing returning target_source`
+        : `delete from lake.graph_mappings where source_id=$1 and epoch=$2 and target_source=$3
+       and target_epoch=$4 and approval=$5 returning target_source`,
+      values,
+    )
+    ensure(result.rows.length === 1, 'stale')
+    await audit(db, document, approve ? 'approve' : 'revoke')
+    return { document_id: document, action: body.action }
+  }
   if (get && group === 'principals')
     return page(
       (

@@ -5,6 +5,9 @@ import { admit, processFile } from '../../src/documents/upload.ts'
 import { snapshot } from '../../src/graph/visibility.ts'
 import { path, impact } from '../../src/graph/traverse.ts'
 import { rebuild } from '../../src/graph/rebuild.ts'
+import { fieldRuleHits } from '../../src/context/fieldImpact.ts'
+import { management } from '../../src/http/management.ts'
+import { tableRules } from '../../src/retrieval/browse.ts'
 import { analyzeTable } from '../../src/retrieval/tableAnalysis.ts'
 import type {Snapshot} from '../../src/context/resolve.ts'
 import {contract,validateResponse} from '../../src/http/validate.ts'
@@ -203,11 +206,21 @@ it('G4.3–4 separates DEV/TEST, checks script and target ACL, version changes, 
       '/field/incident.priority)',
   )
   await q.query('reset role')
-  for (const t of [dev, test])
-    await q.query(
-      'insert into lake.graph_mappings select tenant_id,source_id,1,$1,1,$2 from lake.documents where document_id=$3',
-      [t.s.sourceId, 'approved', guide],
-    )
+  await q.query('update lake.principals set administrator=true where principal_id=$1',[ids.a])
+  await scope(q)
+  await q.query('set local role lake_control')
+  const actor = {tenantId:ids.t1,actorId:ids.a,admin:true}
+  const mapping = {document_id:guide,target_source:dev.s.sourceId,target_epoch:'1',approval:'approved'}
+  const change = (action:string, target_source=dev.s.sourceId) =>
+    management(q,actor,'POST','/graph-mappings',{...mapping,target_source,action},{})
+  await change('approve')
+  const listed = await management(q,actor,'GET','/graph-mappings?document_id='+guide,{},{})
+  validateResponse(contract('GET','/graph-mappings'),200,listed)
+  expect(listed).toMatchObject({items:[{target_source:dev.s.sourceId}]})
+  await change('revoke')
+  expect(await management(q,actor,'GET','/graph-mappings?document_id='+guide,{},{})).toMatchObject({items:[]})
+  await change('approve')
+  await change('approve',test.s.sourceId)
   const g = await read()
   expect(g.edges.filter((e) => e.relation === 'defines')).toHaveLength(4)
   expect(g.edges.filter((e) => e.relation === 'references')).toHaveLength(1)
@@ -282,7 +295,7 @@ it('G4.3–4 separates DEV/TEST, checks script and target ACL, version changes, 
     dev.item(0, 'a', { super_class: 'f'.repeat(32) }),
     dev.item(0, 'f', { name: 'task' }),
     dev.item(1, '1', { name: 'task', element: 'state' }),
-    dev.rule("current.setValue('state',1)"),
+    dev.rule("current.setValue('state',1);current.update()"),
   ])
   const inherited = await read()
   const state = inherited.nodes.find((n) => n.label === 'task.state')!
@@ -291,6 +304,13 @@ it('G4.3–4 separates DEV/TEST, checks script and target ACL, version changes, 
   expect(derived?.evidence[0].inheritance).toHaveLength(1)
   await scope(q)
   await q.query('savepoint filter_only')
+  await q.query('set local role lake_control')
+  const previousAnalysis = await analyzeTable(q,{
+    workspace_id:ids.payments,snapshot_id:'previous',warnings:[],
+    sources:[{source_id:dev.s.sourceId,epoch:'1',published_revision:'5'}],
+  } as unknown as Snapshot,{table:'incident',fields:['state']})
+  expect(previousAnalysis.audit).toContainEqual(expect.objectContaining({reason:'possible_self_update'}))
+  await scope(q)
   const declarative=dev.item(2,'d',{name:'Filter only',collection:'incident',filter_condition:'stateISNOTEMPTY^EQ',template:'priority=1^EQ'})
   declarative.policy={state:'verified',validUntil,readers:{
     [ids.a]:['collection','name','filter_condition','template'],[ids.b]:['collection','name']}}
@@ -308,9 +328,18 @@ it('G4.3–4 separates DEV/TEST, checks script and target ACL, version changes, 
   expect(result.objects[0].evaluations[0].filter).toBe(true)
   expect(result.objects[0].links.map(e=>e.field)).toContain('task.state')
   expect(result.objects[0].links.map(e=>e.field)).toContain('incident.priority')
+  expect((await tableRules(q,context,{table:'incident'})).items.some(o=>o.id===edge.from)).toBe(true)
+  expect(await fieldRuleHits(q,context,{table:'task',field:'state'})).toEqual([]) // active is hidden
+  const parent = await analyzeTable(q,context,{table:'task',fields:['state']})
+  expect(parent.objects).toContainEqual(expect.objectContaining({id:edge.from,descendant:true}))
+  expect(parent.counts.applicable).toBe(0)
+  const exact = await analyzeTable(q,context,{table:'task',fields:['state'],include_descendants:false})
+  expect(exact.objects.some(o => o.id === edge.from)).toBe(false)
   const baseline={...context,sources:context.sources.map(n=>({...n,published_revision:'5'}))}
   const difference=await analyzeTable(q,context,{table:'incident',fields:['state']},baseline)
   expect(difference.changes?.changed).toBe(1)
+  const restrictedHistory = await analyzeTable(q,baseline,{table:'incident',fields:['state']})
+  expect(restrictedHistory.audit.some(entry=>entry.reason==='possible_self_update')).toBe(false)
   const windowRows=await q.query("select item from lake.graph_window($1,$2,$3,1,null)",[ids.payments,pin,[state.id]])
   expect(windowRows.rows.map(r=>r.item)).toContainEqual(expect.objectContaining({to:state.id,relation:'reads'}))
   const links=projected.edges.filter(e=>e.from===edge.from && e.method==='ast')
@@ -359,6 +388,7 @@ it('G4.3–4 separates DEV/TEST, checks script and target ACL, version changes, 
   )
   await scope(q)
   await rebuild(q, dev.s, '7', store)
+  await rebuild(q, dev.s, '7', store, undefined, 'graph', true)
   expect(await read()).toEqual(expanded)
   await dev.write('7', [restricted])
   expect(astRelations(await read())).toEqual(['writes'])
