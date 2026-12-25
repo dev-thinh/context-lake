@@ -29,7 +29,7 @@ for(const file of files){
     prev=cols
  }
 }
-const gates=read('testing.md'),spec=read('specification.md'),roadmap=read('phases/README.md')
+const gates=read('engineering/testing.md'),spec=read('archive/specification.md'),roadmap=read('archive/phases/README.md')
 const cases=[...gates.matchAll(/^\| (G\d\.\d+) \| ([^|]+)/gm)]
 assert.equal(cases.length,34)
 assert.equal(new Set(cases.map(c=>c[1])).size,34)
@@ -38,7 +38,7 @@ assert.equal(fr.length,18)
 for(const [,key,gate] of fr)assert.ok(cases.some(c=>c[1].startsWith(gate+'.')&&c[2].includes(key)),key+' missing in '+gate)
 for(const [i,n] of [6,5,6,7,5,5,13,4,6].entries()){
  const phase='P'+i
- const plan=read('phases/'+phase+'.md')
+ const plan=read('archive/phases/'+phase+'.md')
  assert.ok(roadmap.includes('('+phase+'.md)')&&plan.includes('## G'+i+' ·'),phase)
  for(let j=1;j<=n;j++){
   const key=phase+'-'+String(j).padStart(2,'0')

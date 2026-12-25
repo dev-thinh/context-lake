@@ -72,9 +72,9 @@ for name, req, res in [("lake_overview","Overview","OverviewResult"),("lake_sear
     assert t["outputSchema"] == deref(schemas[res]), name
 
 for file, names in {
-    "api.md":["Resolve","Snapshot","Expand","GraphResult","Error"],
-    "connectors/management.md":["ConnectionInput","Connection","Connection","DiscoveryAccepted","Discovery","CreateSource","SourceAccepted"],
-    "ingestion.md":["Event"]
+    "contracts/api.md":["Resolve","Snapshot","Expand","GraphResult","Error"],
+    "contracts/connectors/management.md":["ConnectionInput","Connection","Connection","DiscoveryAccepted","Discovery","CreateSource","SourceAccepted"],
+    "engineering/ingestion.md":["Event"]
 }.items():
     cases=examples(file)
     assert len(cases)==len(names),file
@@ -91,17 +91,17 @@ check("Resolve",{**resolve,"freshness":{"mode":"bounded"}},False)
 check("Resolve",{**resolve,"sources":[{"source_id":"s","mode":"pin"}]},False)
 check("Expand",{"snapshot_id":"s","root_ids":["r"],"depth":4},False)
 check("Path",{"snapshot_id":"s","from_id":"r","to_id":"t","max_hops":7},False)
-check("ConnectionInput",{**examples("connectors/management.md")[0],"client_secret":"unsafe"},False)
+check("ConnectionInput",{**examples("contracts/connectors/management.md")[0],"client_secret":"unsafe"},False)
 check("CreateSource",{"connection_id":"test"},False)
-check("CreateSource",{**examples("connectors/management.md")[5],"selection":[]},False)
+check("CreateSource",{**examples("contracts/connectors/management.md")[5],"selection":[]},False)
 check("Search",{"snapshot_id":"s","mode":"ranked"},False)
 check("Search",{"snapshot_id":"s","mode":"list"})
-check("Event",{**examples("ingestion.md")[0],"source_id":"forged"},False)
-check("Event",{**examples("ingestion.md")[0],"action":"upsert"},False)
+check("Event",{**examples("engineering/ingestion.md")[0],"source_id":"forged"},False)
+check("Event",{**examples("engineering/ingestion.md")[0],"action":"upsert"},False)
 check("Refresh",{"reason":"verify","resource_ids":["r1"],"partitions":["table"]},False)
 check("Refresh",{"reason":"verify","resource_ids":["r1","r1"]},False)
 check("Refresh",{"reason":"verify","resource_ids":["r1"]})
-v=examples("connectors/sdk.md")[0]
+v=examples("contracts/connectors/sdk.md")[0]
 check(jobs,v)
 base=copy.deepcopy(v["payload"])
 del base["mode"]

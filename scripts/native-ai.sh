@@ -24,7 +24,7 @@ ai_stop() {
 ai_start() {
   if ! ai_running; then
     if [[ ! -x "$ai_dir/llama-server" || ! -s "$ai_model" ]]; then
-      echo 'Missing llama-server or Qwen3 model. See docs/native.md' >&2
+      echo 'Missing llama-server or Qwen3 model. See docs/guides/native.md' >&2
       return 1
     fi
     ai_stop

@@ -91,7 +91,7 @@ try {
   console.log(JSON.stringify(await main(), null, 2))
 } catch {
   console.error(
-    'Graph operation failed. Check arguments, role, access, revision and storage. See docs/phases/P4-run.md.',
+    'Graph operation failed. Check arguments, role, access, revision and storage. See docs/archive/phases/P4-run.md.',
   )
   process.exitCode = 1
 }

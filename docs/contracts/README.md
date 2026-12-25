@@ -1,30 +1,30 @@
 # Hợp đồng tích hợp và quy tắc tương thích
 
-[Chỉ mục](../README.md) · [Sổ tay](../engineering.md) · [API](../api.md)
+[Chỉ mục](../README.md) · [Sổ tay](../engineering/README.md) · [API](api.md)
 
-[ServiceNow](../connectors/servicenow.md) · [Quản lý kết nối](../connectors/management.md) · [SDK](../connectors/sdk.md)
+[ServiceNow](connectors/servicenow.md) · [Quản lý kết nối](connectors/management.md) · [SDK](connectors/sdk.md)
 
 ## Phạm vi sử dụng
 
-Inspect hỗ trợ allow_partial trên cả REST và MCP. [Tài liệu API](../api.md) ghi mặc định từng kênh và giới hạn khi gọi qua snapshot.
+Inspect hỗ trợ allow_partial trên cả REST và MCP. [Tài liệu API](api.md) ghi mặc định từng kênh và giới hạn khi gọi qua snapshot.
 
-[API và các ngoại lệ](../api.md) đối chiếu 98 operationId với runtime. Hợp đồng HTTP MCP có 5 tool trên `POST /mcp`. [Copilot qua stdio](../../src/mcp/copilot.ts) có [11 tool riêng](../copilot-graph.md), nhận snapshot từ lake_open. lake_evidence thuộc HTTP. Stdio có lake_catalog, lake_open, lake_analyze_impact, lake_expand, lake_path, lake_rules và lake_field_impact. Kiểm tra schema của đúng transport, kể cả tham số lake_overview. Bộ test schema job kiểm tra hình dạng dữ liệu. Đường xử lý [Worker](../../src/runtime/server.ts) dùng dispatcher và các hàng đợi trong DB.
+[API và các ngoại lệ](api.md) đối chiếu 98 operationId với runtime. Hợp đồng HTTP MCP có 5 tool trên `POST /mcp`. [Copilot qua stdio](../../src/mcp/copilot.ts) có [11 tool riêng](../guides/copilot-graph.md), nhận snapshot từ lake_open. lake_evidence thuộc HTTP. Stdio có lake_catalog, lake_open, lake_analyze_impact, lake_expand, lake_path, lake_rules và lake_field_impact. Kiểm tra schema của đúng transport, kể cả tham số lake_overview. Bộ test schema job kiểm tra hình dạng dữ liệu. Đường xử lý [Worker](../../src/runtime/server.ts) dùng dispatcher và các hàng đợi trong DB.
 
 | Tệp | Bên tạo và bên nhận | Cách kiểm chứng |
 |---|---|---|
 | [openapi.json](openapi.json) | HTTP server và client web | OpenAPI 3.1.1, đường dẫn tương đối dưới /v1. DTO được tham chiếu bằng tên schema |
 | [mcp-tools.json](mcp-tools.json) | MCP server và agent chỉ đọc | Danh mục năm tool, inputSchema và outputSchema độc lập, endpoint /mcp |
 | [jobs.schema.json](jobs.schema.json) | Hợp đồng dự kiến và [test](../../tests/p1/jobs.test.ts) | Draft 2020-12, schema_version dạng chuỗi. Năm biến thể có phân biệt kiểu. Không chuyển credential qua payload |
-| [Migration PostgreSQL](../../db/migrations) | Người thiết kế DB và tác giả migration | Lịch sử thay đổi cấu trúc DB. Xem [mô hình dữ liệu](../data-model.md) |
+| [Migration PostgreSQL](../../db/migrations) | Người thiết kế DB và tác giả migration | Lịch sử thay đổi cấu trúc DB. Xem [mô hình dữ liệu](../engineering/data-model.md) |
 
-Xem [thay đổi về bằng chứng và ticket](../api.md) khi nâng cấp client hỏi đáp. Ví dụ ID rút gọn chỉ minh họa wire format. Dữ liệu đầu vào sau parse cần kiểm tra nghiệp vụ và quyền phía server. OpenAPI không mô tả hết tính hợp lệ của token, quan hệ chéo trường, xác minh nội dung tệp, quota, SSRF hay khả năng thực tế của từng connector.
+Xem [thay đổi về bằng chứng và ticket](api.md) khi nâng cấp client hỏi đáp. Ví dụ ID rút gọn chỉ minh họa wire format. Dữ liệu đầu vào sau parse cần kiểm tra nghiệp vụ và quyền phía server. OpenAPI không mô tả hết tính hợp lệ của token, quan hệ chéo trường, xác minh nội dung tệp, quota, SSRF hay khả năng thực tế của từng connector.
 
 ## 1. Tương thích giữa các lớp
 
 - API prefix /v1 được khai báo một lần ở servers. GET danh sách theo quyền. Tham số path và body cùng mô tả một workspace phải khớp. Mọi ID phải được resolve trong tenant hiện tại. Không nhận bất kỳ giá trị actor hoặc tenant do body yêu cầu.
 - Cùng người dùng, snapshot, tham số, policy và ngân sách phải cho cùng tập bằng chứng qua REST và MCP. lake_overview nhận đúng một trong hai trường snapshot_id hoặc context theo schema Resolve. Với context, server resolve trước khi gọi overview. Bốn công cụ còn lại cần snapshot_id. Công cụ khai báo chỉ đọc không cho phép enqueue thao tác viết thay người dùng. Khi kiểm chứng cần refresh tốn phí hoặc cần xác thực bổ sung, trả trạng thái yêu cầu xử lý qua đường được cấp quyền.
 - Manifest MCP mô tả danh mục tool, không phải toàn bộ giao thức bắt tay. Khi tích hợp, thương lượng phiên bản theo client đã kiểm thử, xác thực riêng cho mỗi request, cô lập session theo actor, xác minh origin, kiểm tra cả structuredContent trả về, không cho text trích dẫn phát lệnh. Xem [đặc tả tools của MCP](https://modelcontextprotocol.io/specification/2025-11-25/server/tools).
-- Đối với mutation có cookie, header CSRF là bắt buộc khi dùng cơ chế xác thực cookie. Bearer và event signature có cơ chế khác. Webhook bắt buộc chữ ký trên byte gốc theo [ingestion](../ingestion.md), không chấp nhận bearer thay chữ ký. Không dùng mã thao tác người dùng để định danh event.
+- Đối với mutation có cookie, header CSRF là bắt buộc khi dùng cơ chế xác thực cookie. Bearer và event signature có cơ chế khác. Webhook bắt buộc chữ ký trên byte gốc theo [ingestion](../engineering/ingestion.md), không chấp nhận bearer thay chữ ký. Không dùng mã thao tác người dùng để định danh event.
 - POST /sources chỉ cho provider ngoài đã qua discovery. Với File, tạo thư viện cá nhân khi nhận lần upload đầu tiên. Không yêu cầu người dùng tạo connection cho tệp. Một source đang dựng baseline chưa có publication được phân biệt với source rỗng đã quét đủ.
 - Thao tác phạm vi rộng không được suy ra từ yêu cầu hẹp. Refresh theo partition phải áp danh sách duyệt và điều phối một delta theo partition, không nhét request đó vào job refresh theo ID. Khi nguồn không đủ capability, trả lỗi rõ ràng.
 - Bộ đếm epoch, revision và config_version truyền bằng chuỗi số. Tại storage, kiểm tra bigint hợp lệ. Phân biệt field `version` của resource, revision của nguồn, enrichment_revision và ETag của object điều khiển. Pin không thay thế quyền hiện tại.
